@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Music from somewhere else than a file or a radio stream: a source. A source says what it
+//! has, a page at a time, and hands over a track's sound as plain samples, which the player
+//! runs through the same chain as a file: the equalizer, the effects, the volume, the
+//! visualizer.
+//!
+//! This crate is the contract, the same on every system: what can be asked ([`Question`]),
+//! what comes back ([`Answer`], [`Track`], [`Group`]), how an answer is spelled as text
+//! ([`Answer::read`]), a track's address in a playlist ([`address`], [`parts`]) and what the
+//! player needs of a source ([`MusicSource`]). How a source is reached is a transport, and
+//! each system has its own; a source is never part of the app, it is registered with it.
+//!
+//! With the feature `program`, which is on unless switched off, [`program`] is the desktop's
+//! transport: a source that is a program, started for each question and each track.
+//!
+//! An answer is lines of text, the parts with tabs between:
+//!
+//! ```text
+//! track<TAB>id<TAB>title<TAB>artist<TAB>album<TAB>milliseconds
+//! group<TAB>id<TAB>name<TAB>detail
+//! more              (when another page follows)
+//! ```
+//!
+//! A track's sound is 16-bit samples, two channels, 44,100 a second, the low byte first.
+//!
+//! This crate depends on no other crate of Alpaca. Without `program` it opens no file and
+//! starts no program, and builds for every system.
+
+#![warn(missing_docs)]
+#![forbid(unsafe_code)]
+
+#[cfg(feature = "program")]
+pub mod program;
+#[cfg(feature = "program")]
+pub use program::{find, ProgramSource};
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+/// The version of the lines a program source answers in.
+pub const API: u32 = 1;
+/// The sample rate of a source's sound.
+pub const SAMPLE_RATE: u32 = 44_100;
+/// What a playlist entry of a source starts with, before the source's id, a slash and the
+/// track's id.
+pub const SCHEME: &str = "source:";
+
+/// One track a source has.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Track {
+    /// What the source knows it by.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// Who plays it; empty when not known.
+    pub artist: String,
+    /// The album it is on; empty when not known.
+    pub album: String,
+    /// How long it is, in milliseconds; 0 when not known.
+    pub length_ms: i32,
+}
+
+/// Something that holds tracks: an album, an artist, a playlist.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Group {
+    /// What the source knows it by.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// A word more about it: an album's artist, how many tracks.
+    pub detail: String,
+}
+
+/// What a source is asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Question {
+    /// The tracks of the group with this id; every track with an empty one.
+    Tracks(String),
+    /// The albums.
+    Albums,
+    /// The artists.
+    Artists,
+    /// The playlists.
+    Playlists,
+    /// What matches these words.
+    Search(String),
+    /// The track with this id.
+    Track(String),
+}
+
+impl Question {
+    /// The kind and the id the question is spelled with, the same for every transport.
+    pub fn words(&self) -> (&'static str, &str) {
+        match self {
+            Question::Tracks(id) => ("tracks", id),
+            Question::Albums => ("albums", ""),
+            Question::Artists => ("artists", ""),
+            Question::Playlists => ("playlists", ""),
+            Question::Search(words) => ("search", words),
+            Question::Track(id) => ("track", id),
+        }
+    }
+}
+
+/// One page of what a source has.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Answer {
+    /// The tracks on the page.
+    pub tracks: Vec<Track>,
+    /// The groups on the page.
+    pub groups: Vec<Group>,
+    /// Whether another page follows.
+    pub more: bool,
+}
+
+impl Answer {
+    /// The answer in the lines a program source wrote: a `track`, a `group` or `more` a line.
+    /// A line that is none of these is passed over.
+    pub fn read(text: &str) -> Answer {
+        let mut answer = Answer::default();
+        for line in text.lines() {
+            let parts: Vec<&str> = line.trim_end_matches('\r').split('\t').collect();
+            let part = |n: usize| parts.get(n).copied().unwrap_or("").to_string();
+            match parts.first().copied() {
+                Some("track") if parts.len() >= 3 => answer.tracks.push(Track {
+                    id: part(1),
+                    title: part(2),
+                    artist: part(3),
+                    album: part(4),
+                    length_ms: part(5).parse().unwrap_or(0),
+                }),
+                Some("group") if parts.len() >= 3 => answer.groups.push(Group {
+                    id: part(1),
+                    name: part(2),
+                    detail: part(3),
+                }),
+                Some("more") => answer.more = true,
+                _ => {}
+            }
+        }
+        answer
+    }
+}
+
+/// What the player needs of a source.
+pub trait MusicSource: Send + Sync {
+    /// What the source is known by: the first part of its tracks' places in the playlist.
+    fn id(&self) -> &str;
+    /// What it is called.
+    fn name(&self) -> &str;
+    /// One page of what it has, the first being 0; or why it cannot say.
+    fn ask(&self, question: &Question, page: u32) -> Result<Answer, String>;
+    /// The sound of `track` from `from_ms` on: 16-bit samples, two channels, 44,100 a second,
+    /// the low byte first, until the track is over. Dropping the reader ends it.
+    fn audio(&self, track: &str, from_ms: i32) -> Result<Box<dyn Read + Send>, String>;
+}
+
+/// The place in the playlist of `track` of the source `source`.
+pub fn address(source: &str, track: &str) -> PathBuf {
+    PathBuf::from(format!("{SCHEME}{source}/{track}"))
+}
+
+/// The source's id and the track's id of a place in the playlist; `None` for a file or a
+/// radio stream.
+pub fn parts(location: &Path) -> Option<(String, String)> {
+    let text = location.to_string_lossy();
+    let (source, track) = text.strip_prefix(SCHEME)?.split_once('/')?;
+    Some((source.to_string(), track.to_string()))
+}

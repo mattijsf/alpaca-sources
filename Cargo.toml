@@ -1,0 +1,16 @@
+[package]
+name = "alpaca-sources"
+description = "What a music source is to Alpaca: the questions, the answers and a track's sound, and the desktop's sources that are programs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["program"]
+# the desktop's transport: a source that is a program, started for each question
+program = []
+
+[lints]
+workspace = true
