@@ -12,5 +12,9 @@ default = ["program"]
 # the desktop's transport: a source that is a program, started for each question
 program = []
 
+[dev-dependencies]
+# random inputs, shrunk to the smallest that fails
+proptest = "1"
+
 [lints]
 workspace = true

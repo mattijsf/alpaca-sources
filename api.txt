@@ -1,0 +1,60 @@
+pub mod alpaca_sources
+pub mod alpaca_sources::program
+pub struct alpaca_sources::program::ProgramSource
+impl alpaca_sources::program::ProgramSource
+pub fn alpaca_sources::program::ProgramSource::open(&std::path::Path) -> core::option::Option<alpaca_sources::program::ProgramSource>
+impl alpaca_sources::MusicSource for alpaca_sources::program::ProgramSource
+pub fn alpaca_sources::program::ProgramSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::audio(&self, &str, i32) -> core::result::Result<alloc::boxed::Box<(dyn alloc::io::read::Read + core::marker::Send)>, alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::id(&self) -> &str
+pub fn alpaca_sources::program::ProgramSource::name(&self) -> &str
+pub fn alpaca_sources::program::find(&std::path::Path) -> alloc::vec::Vec<alloc::rcs::arc::Arc<dyn alpaca_sources::MusicSource>>
+pub enum alpaca_sources::Question
+pub alpaca_sources::Question::Albums
+pub alpaca_sources::Question::Artists
+pub alpaca_sources::Question::Playlists
+pub alpaca_sources::Question::Search(alloc::string::String)
+pub alpaca_sources::Question::Track(alloc::string::String)
+pub alpaca_sources::Question::Tracks(alloc::string::String)
+impl alpaca_sources::Question
+pub fn alpaca_sources::Question::words(&self) -> (&'static str, &str)
+pub struct alpaca_sources::Answer
+pub alpaca_sources::Answer::groups: alloc::vec::Vec<alpaca_sources::Group>
+pub alpaca_sources::Answer::more: bool
+pub alpaca_sources::Answer::tracks: alloc::vec::Vec<alpaca_sources::Track>
+impl alpaca_sources::Answer
+pub fn alpaca_sources::Answer::read(&str) -> alpaca_sources::Answer
+pub struct alpaca_sources::Group
+pub alpaca_sources::Group::detail: alloc::string::String
+pub alpaca_sources::Group::id: alloc::string::String
+pub alpaca_sources::Group::name: alloc::string::String
+pub struct alpaca_sources::ProgramSource
+impl alpaca_sources::program::ProgramSource
+pub fn alpaca_sources::program::ProgramSource::open(&std::path::Path) -> core::option::Option<alpaca_sources::program::ProgramSource>
+impl alpaca_sources::MusicSource for alpaca_sources::program::ProgramSource
+pub fn alpaca_sources::program::ProgramSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::audio(&self, &str, i32) -> core::result::Result<alloc::boxed::Box<(dyn alloc::io::read::Read + core::marker::Send)>, alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::id(&self) -> &str
+pub fn alpaca_sources::program::ProgramSource::name(&self) -> &str
+pub struct alpaca_sources::Track
+pub alpaca_sources::Track::album: alloc::string::String
+pub alpaca_sources::Track::artist: alloc::string::String
+pub alpaca_sources::Track::id: alloc::string::String
+pub alpaca_sources::Track::length_ms: i32
+pub alpaca_sources::Track::title: alloc::string::String
+pub const alpaca_sources::API: u32
+pub const alpaca_sources::SAMPLE_RATE: u32
+pub const alpaca_sources::SCHEME: &str
+pub trait alpaca_sources::MusicSource: core::marker::Send + core::marker::Sync
+pub fn alpaca_sources::MusicSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
+pub fn alpaca_sources::MusicSource::audio(&self, &str, i32) -> core::result::Result<alloc::boxed::Box<(dyn alloc::io::read::Read + core::marker::Send)>, alloc::string::String>
+pub fn alpaca_sources::MusicSource::id(&self) -> &str
+pub fn alpaca_sources::MusicSource::name(&self) -> &str
+impl alpaca_sources::MusicSource for alpaca_sources::program::ProgramSource
+pub fn alpaca_sources::program::ProgramSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::audio(&self, &str, i32) -> core::result::Result<alloc::boxed::Box<(dyn alloc::io::read::Read + core::marker::Send)>, alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::id(&self) -> &str
+pub fn alpaca_sources::program::ProgramSource::name(&self) -> &str
+pub fn alpaca_sources::address(&str, &str) -> std::path::PathBuf
+pub fn alpaca_sources::find(&std::path::Path) -> alloc::vec::Vec<alloc::rcs::arc::Arc<dyn alpaca_sources::MusicSource>>
+pub fn alpaca_sources::parts(&std::path::Path) -> core::option::Option<(alloc::string::String, alloc::string::String)>

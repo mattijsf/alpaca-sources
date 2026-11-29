@@ -2,11 +2,18 @@
 
 //! Music sources: what a source's lines say, and a source that is a program.
 
+#[cfg(unix)]
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 
-use alpaca_sources::{address, parts, Answer, Group, MusicSource, ProgramSource, Question, Track};
+use alpaca_sources::{address, parts, Answer, Group, Track};
+// a program is a script here, which only a Unix runs
+#[cfg(unix)]
+use alpaca_sources::{MusicSource, ProgramSource, Question};
 
+#[cfg(unix)]
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("alpaca-sources-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -14,6 +21,7 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
+#[cfg(unix)]
 /// `seconds` of a quiet tone as a source hands sound over: 16-bit, two channels, 44,100 a
 /// second, the low byte first.
 fn sound(seconds: f32) -> Vec<u8> {
