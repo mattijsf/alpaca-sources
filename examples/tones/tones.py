@@ -4,8 +4,9 @@
 
 It is laid out as a music service is: three tones are the listener's, and are what the
 Media Library files; six more can be played and are found by a search or through a
-playlist. And as a service has, it has an account: until the listener signs in, in
-Alpaca's Preferences under Sources, it lists and plays nothing.
+playlist. A search also finds their album and who plays them, as groups whose tracks
+are asked for by the group's id. And as a service has, it has an account: until the
+listener signs in, in Alpaca's Preferences under Sources, it lists and plays nothing.
 
 Copy this folder into the Sources folder beside Alpaca's settings and it shows in the main
 menu under Play and in the Media Library. Alpaca starts the program for each question and
@@ -58,6 +59,13 @@ SCALE = {
     "b4": ("B above middle C", 493.88),
 }
 EVERY = {**TONES, **SCALE}
+# the albums and the artists a search finds: id, name, a word more, kind, tracks
+GROUPS = [
+    ("all", "Steady Tones", "Tones", "album", TONES),
+    ("other", "The Other Notes", "The Scale", "album", SCALE),
+    ("tones", "Tones", "", "artist", TONES),
+    ("the-scale", "The Scale", "", "artist", SCALE),
+]
 PLAYLISTS = {
     "octaves": ("Octaves of A", ["a3", "a4", "a5"]),
     "scale": ("A Scale of C", ["c4", "d4", "e4", "f4", "g4", "a4", "b4"]),
@@ -68,10 +76,13 @@ def line(track):
     """A track as Alpaca reads it: after its length come its number on the album, the disc,
     the year, the genre and who the album is by. A source leaves off what it does not know."""
     title = EVERY[track][0]
-    album, tones = ("Steady Tones", TONES) if track in TONES else ("The Other Notes", SCALE)
+    if track in TONES:
+        by, album, tones = "Tones", "Steady Tones", TONES
+    else:
+        by, album, tones = "The Scale", "The Other Notes", SCALE
     number = str(list(tones).index(track) + 1)
-    parts = ["track", track, title, "Tones", album, str(SECONDS * 1000)]
-    return "\t".join(parts + [number, "1", "2026", "Test Tones", "Tones"])
+    parts = ["track", track, title, by, album, str(SECONDS * 1000)]
+    return "\t".join(parts + [number, "1", "2026", "Test Tones", by])
 
 
 def ask(kind, group):
@@ -81,17 +92,27 @@ def ask(kind, group):
     elif kind == "tracks" and group in PLAYLISTS:
         for track in PLAYLISTS[group][1]:
             print(line(track))
+    elif kind == "tracks":
+        # an album's or an artist's, as a search found it
+        for found in GROUPS:
+            if found[0] == group:
+                for track in found[4]:
+                    print(line(track))
     elif kind == "albums":
         print("\t".join(["group", "all", "Steady Tones", "Tones"]))
     elif kind == "playlists":
         for playlist, (name, tracks) in PLAYLISTS.items():
             print("\t".join(["group", playlist, name, f"{len(tracks)} tracks"]))
     elif kind == "search":
-        # every word asked for has to be in the title, among all that can be played
+        # every word asked for has to be in the title, among all that can be played;
+        # albums and artists are found by their names, and say their kind last
         words = group.lower().split()
         for track, (title, _) in EVERY.items():
             if words and all(word in title.lower() for word in words):
                 print(line(track))
+        for found, name, detail, what, _ in GROUPS:
+            if words and all(word in name.lower() for word in words):
+                print("\t".join(["group", found, name, detail, what]))
     elif kind == "track" and group in EVERY:
         print(line(group))
     elif kind == "stamp":

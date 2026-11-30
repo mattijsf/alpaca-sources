@@ -26,7 +26,10 @@
 //!
 //! `kind` is `tracks` (every track, or with an id those of a group), `albums`, `artists`,
 //! `playlists`, `search` (the id is what to look for), `track` (the one with that id) or
-//! `stamp` (a `stamp` line, the same while all the source has is as it was).
+//! `stamp` (a `stamp` line, the same while all the source has is as it was). A search
+//! answers tracks, and albums and artists as `group` lines that end in their kind; asked
+//! for the tracks of such a group by its id, the source says what the album holds or what
+//! the artist plays.
 //!
 //! A program that cannot do what was asked ends with a failure, and the last line it
 //! wrote on its standard error is why, in words for the listener. A program that does

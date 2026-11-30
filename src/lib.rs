@@ -18,7 +18,7 @@
 //!
 //! ```text
 //! track<TAB>id<TAB>title<TAB>artist<TAB>album<TAB>milliseconds<TAB>number<TAB>disc<TAB>year<TAB>genre<TAB>album artist
-//! group<TAB>id<TAB>name<TAB>detail
+//! group<TAB>id<TAB>name<TAB>detail<TAB>kind
 //! stamp<TAB>text    (the answer to a question for the source's stamp)
 //! more              (when another page follows)
 //! ```
@@ -27,6 +27,11 @@
 //! known. The number is the track's on its album, and the album artist says who the album
 //! is by where that is not the track's artist, as on a compilation. A Media Library files a
 //! source's tracks by these parts, beside the listener's files.
+//!
+//! A `group` line may end after its name. Its kind is `album`, `artist` or `playlist`. A
+//! question for albums, artists or playlists says the kind of its groups already; the
+//! answer to a search has groups of several kinds, and there a group that names no kind
+//! is passed over. An album's detail is who it is by.
 //!
 //! A track's sound is 16-bit samples, two channels, 44,100 a second, the low byte first.
 //! A track's picture, the cover of its album, is a PNG or a JPEG file as it is.
@@ -103,6 +108,32 @@ pub struct Track {
     pub album_artist: String,
 }
 
+/// What a [`Group`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Kind {
+    /// Not said: what was asked says it.
+    #[default]
+    Unsaid,
+    /// An album.
+    Album,
+    /// An artist.
+    Artist,
+    /// A playlist.
+    Playlist,
+}
+
+impl Kind {
+    /// The kind a `group` line names with `word`; [`Kind::Unsaid`] for any other word.
+    pub fn of(word: &str) -> Kind {
+        match word {
+            "album" => Kind::Album,
+            "artist" => Kind::Artist,
+            "playlist" => Kind::Playlist,
+            _ => Kind::Unsaid,
+        }
+    }
+}
+
 /// Something that holds tracks: an album, an artist, a playlist.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Group {
@@ -112,6 +143,8 @@ pub struct Group {
     pub name: String,
     /// A word more about it: an album's artist, how many tracks.
     pub detail: String,
+    /// What it is, where the source said so.
+    pub kind: Kind,
 }
 
 /// What a source is asked.
@@ -189,6 +222,7 @@ impl Answer {
                     id: part(1),
                     name: part(2),
                     detail: part(3),
+                    kind: Kind::of(&part(4)),
                 }),
                 Some("stamp") => answer.stamp = part(1),
                 Some("more") => answer.more = true,

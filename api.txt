@@ -34,6 +34,13 @@ pub alpaca_sources::Account::None
 pub alpaca_sources::Account::Out
 impl alpaca_sources::account::Account
 pub fn alpaca_sources::account::Account::read(&str) -> alpaca_sources::account::Account
+pub enum alpaca_sources::Kind
+pub alpaca_sources::Kind::Album
+pub alpaca_sources::Kind::Artist
+pub alpaca_sources::Kind::Playlist
+pub alpaca_sources::Kind::Unsaid
+impl alpaca_sources::Kind
+pub fn alpaca_sources::Kind::of(&str) -> alpaca_sources::Kind
 pub enum alpaca_sources::Question
 pub alpaca_sources::Question::Albums
 pub alpaca_sources::Question::Artists
@@ -59,6 +66,7 @@ pub fn alpaca_sources::Answer::read(&str) -> alpaca_sources::Answer
 pub struct alpaca_sources::Group
 pub alpaca_sources::Group::detail: alloc::string::String
 pub alpaca_sources::Group::id: alloc::string::String
+pub alpaca_sources::Group::kind: alpaca_sources::Kind
 pub alpaca_sources::Group::name: alloc::string::String
 pub struct alpaca_sources::ProgramSource
 impl alpaca_sources::program::ProgramSource

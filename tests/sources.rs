@@ -8,7 +8,7 @@ use std::path::Path;
 #[cfg(unix)]
 use std::path::PathBuf;
 
-use alpaca_sources::{address, is_web, parts, Account, Answer, Group, Step, Track};
+use alpaca_sources::{address, is_web, parts, Account, Answer, Group, Kind, Step, Track};
 // a program is a script here, which only a Unix runs
 #[cfg(unix)]
 use alpaca_sources::{MusicSource, ProgramSource, Question};
@@ -42,6 +42,8 @@ fn a_sources_lines_are_read_into_tracks_and_groups() {
          track\tt2\tNo More Known\n\
          track\tt3\tAll Said\tA Guest\tAn Album\t60000\t7\t2\t1999\tJazz\tAn Artist\tand more\n\
          group\tg1\tAn Album\tAn Artist\n\
+         group\tg2\tAn Artist\t\tartist\tand more\n\
+         group\tg3\tA Thing\t\tof a kind not known\n\
          something\telse\n\
          track\ttoo-short\n\
          stamp\t2026-11-30 a\n\
@@ -80,11 +82,30 @@ fn a_sources_lines_are_read_into_tracks_and_groups() {
     );
     assert_eq!(
         answer.groups,
-        [Group {
-            id: "g1".into(),
-            name: "An Album".into(),
-            detail: "An Artist".into(),
-        }]
+        [
+            Group {
+                id: "g1".into(),
+                name: "An Album".into(),
+                detail: "An Artist".into(),
+                kind: Kind::Unsaid,
+            },
+            Group {
+                id: "g2".into(),
+                name: "An Artist".into(),
+                detail: String::new(),
+                kind: Kind::Artist,
+            },
+            Group {
+                id: "g3".into(),
+                name: "A Thing".into(),
+                detail: String::new(),
+                kind: Kind::Unsaid,
+            },
+        ]
+    );
+    assert_eq!(
+        ["album", "playlist", "Album", ""].map(Kind::of),
+        [Kind::Album, Kind::Playlist, Kind::Unsaid, Kind::Unsaid]
     );
     assert!(answer.more);
     assert_eq!(answer.stamp, "2026-11-30 a");
