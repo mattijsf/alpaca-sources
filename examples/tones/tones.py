@@ -24,6 +24,8 @@ for each track:
                                        account<TAB>out
     tones.py account in                signs the listener in, and ends when that is done
     tones.py account out               forgets who was signed in
+    tones.py settings                  what the listener can set: a line each
+    tones.py set <id> <value>          sets it
 
 Asked for its stamp (ask stamp), it says a text that stays the same while the listener's
 tones are as they were: the Media Library then does not list them again at every start.
@@ -33,6 +35,10 @@ this computer and asks Alpaca to open it in the browser (open<TAB>address), says
 waits for (say<TAB>text), and ends once the listener has said on that page who they are.
 Who is signed in is kept in a file in the folder Alpaca names in ALPACA_SOURCE_DATA,
 which stays when this folder is replaced by a newer copy.
+
+It has two settings, which Alpaca shows with it under Preferences > Sources: the wave the
+tones are (a sine or a square) and whether they play softly. A third line says something
+that is only read. What was set is kept beside who is signed in.
 
 What it cannot do it says on its standard error and ends with a failure: Alpaca shows
 the last line to the listener.
@@ -155,21 +161,72 @@ def picture(track):
 
 def audio(track, from_ms):
     hz = EVERY[track][1]
+    was_set = settings()
+    loud = 2000 if was_set["soft"] == "1" else 6000
     out = sys.stdout.buffer
     first = from_ms * RATE // 1000
     for start in range(first, SECONDS * RATE, 4096):
         block = bytearray()
         for i in range(start, min(start + 4096, SECONDS * RATE)):
-            v = int(math.sin(2 * math.pi * hz * i / RATE) * 6000)
+            wave = math.sin(2 * math.pi * hz * i / RATE)
+            if was_set["wave"] == "square":
+                wave = 0.5 if wave >= 0 else -0.5
+            v = int(wave * loud)
             block += struct.pack("<hh", v, v)
         out.write(block)
     out.flush()
 
 
-def kept():
-    """The file that says who is signed in."""
+def kept(name="account.txt"):
+    """The file that says who is signed in, or another the source keeps beside it."""
     folder = os.environ.get("ALPACA_SOURCE_DATA") or os.path.dirname(os.path.abspath(__file__))
-    return os.path.join(folder, "account.txt")
+    return os.path.join(folder, name)
+
+
+# what the listener can set, each with the value it has until it is set: the wave is one
+# of two, softly is a switch
+WAVES = {"sine": "Sine", "square": "Square"}
+UNSET = {"wave": "sine", "soft": "0"}
+
+
+def settings():
+    """What was set, by the setting's id; what never was has the value it starts with."""
+    was_set = dict(UNSET)
+    try:
+        with open(kept("settings.txt"), encoding="utf-8") as file:
+            for line in file:
+                name, _, value = line.rstrip("\n").partition("\t")
+                if name in was_set:
+                    was_set[name] = value
+    except (OSError, ValueError):
+        # no file yet, or one that is not text: nothing was set
+        pass
+    return was_set
+
+
+def say_settings():
+    was_set = settings()
+    waves = [f"{value}={name}" for value, name in WAVES.items()]
+    print("\t".join(["setting", "wave", "Wave", "choice", was_set["wave"]] + waves))
+    print("\t".join(["setting", "soft", "Play softly", "toggle", was_set["soft"]]))
+    print("\t".join(["setting", "made", "Every tone lasts", "text", f"{SECONDS} seconds"]))
+
+
+def set_setting(name, value):
+    takes = {"wave": WAVES, "soft": ("0", "1")}
+    if name not in takes:
+        sys.exit(f"there is no setting {name}")
+    if value not in takes[name]:
+        sys.exit(f"{name} cannot be {value}")
+    was_set = settings()
+    was_set[name] = value
+    # written beside its place and moved there: a track that starts meanwhile reads the
+    # file whole, as it was or as it is now
+    part = kept("settings.part")
+    with open(part, "w", encoding="utf-8") as file:
+        for name, value in was_set.items():
+            file.write(f"{name}\t{value}\n")
+    os.replace(part, kept("settings.txt"))
 
 
 def who():
@@ -237,6 +294,10 @@ def main(args):
     elif args == ["account", "out"]:
         if who():
             os.remove(kept())
+    elif args == ["settings"]:
+        say_settings()
+    elif args[:1] == ["set"] and len(args) == 3:
+        set_setting(args[1], args[2])
     elif not who():
         sys.exit("sign in first")
     elif args[:1] == ["ask"] and len(args) >= 3:

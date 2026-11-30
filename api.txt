@@ -24,10 +24,28 @@ pub fn alpaca_sources::program::ProgramSource::audio(&self, &str, i32) -> core::
 pub fn alpaca_sources::program::ProgramSource::id(&self) -> &str
 pub fn alpaca_sources::program::ProgramSource::name(&self) -> &str
 pub fn alpaca_sources::program::ProgramSource::picture(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::set(&self, &str, &str) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
 pub const alpaca_sources::program::DATA: &str
 pub fn alpaca_sources::program::find(&std::path::Path, core::option::Option<&std::path::Path>) -> alloc::vec::Vec<alloc::rcs::arc::Arc<dyn alpaca_sources::MusicSource>>
+pub mod alpaca_sources::settings
+pub enum alpaca_sources::settings::Value
+pub alpaca_sources::settings::Value::Choice
+pub alpaca_sources::settings::Value::Choice::options: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub alpaca_sources::settings::Value::Choice::value: alloc::string::String
+pub alpaca_sources::settings::Value::Text(alloc::string::String)
+pub alpaca_sources::settings::Value::Toggle(bool)
+impl alpaca_sources::settings::Value
+pub fn alpaca_sources::settings::Value::set(&self, &str) -> core::option::Option<alpaca_sources::settings::Value>
+pub fn alpaca_sources::settings::Value::spelled(&self) -> alloc::string::String
+pub struct alpaca_sources::settings::Setting
+pub alpaca_sources::settings::Setting::id: alloc::string::String
+pub alpaca_sources::settings::Setting::label: alloc::string::String
+pub alpaca_sources::settings::Setting::value: alpaca_sources::settings::Value
+impl alpaca_sources::settings::Setting
+pub fn alpaca_sources::settings::Setting::read(&str) -> alloc::vec::Vec<alpaca_sources::settings::Setting>
 pub enum alpaca_sources::Account
 pub alpaca_sources::Account::In(alloc::string::String)
 pub alpaca_sources::Account::None
@@ -56,6 +74,15 @@ pub alpaca_sources::Step::Open(alloc::string::String)
 pub alpaca_sources::Step::Say(alloc::string::String)
 impl alpaca_sources::account::Step
 pub fn alpaca_sources::account::Step::read(&str) -> core::option::Option<alpaca_sources::account::Step>
+pub enum alpaca_sources::Value
+pub alpaca_sources::Value::Choice
+pub alpaca_sources::Value::Choice::options: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub alpaca_sources::Value::Choice::value: alloc::string::String
+pub alpaca_sources::Value::Text(alloc::string::String)
+pub alpaca_sources::Value::Toggle(bool)
+impl alpaca_sources::settings::Value
+pub fn alpaca_sources::settings::Value::set(&self, &str) -> core::option::Option<alpaca_sources::settings::Value>
+pub fn alpaca_sources::settings::Value::spelled(&self) -> alloc::string::String
 pub struct alpaca_sources::Answer
 pub alpaca_sources::Answer::groups: alloc::vec::Vec<alpaca_sources::Group>
 pub alpaca_sources::Answer::more: bool
@@ -79,8 +106,16 @@ pub fn alpaca_sources::program::ProgramSource::audio(&self, &str, i32) -> core::
 pub fn alpaca_sources::program::ProgramSource::id(&self) -> &str
 pub fn alpaca_sources::program::ProgramSource::name(&self) -> &str
 pub fn alpaca_sources::program::ProgramSource::picture(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::set(&self, &str, &str) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
+pub struct alpaca_sources::Setting
+pub alpaca_sources::Setting::id: alloc::string::String
+pub alpaca_sources::Setting::label: alloc::string::String
+pub alpaca_sources::Setting::value: alpaca_sources::settings::Value
+impl alpaca_sources::settings::Setting
+pub fn alpaca_sources::settings::Setting::read(&str) -> alloc::vec::Vec<alpaca_sources::settings::Setting>
 pub struct alpaca_sources::Track
 pub alpaca_sources::Track::album: alloc::string::String
 pub alpaca_sources::Track::album_artist: alloc::string::String
@@ -102,6 +137,8 @@ pub fn alpaca_sources::MusicSource::audio(&self, &str, i32) -> core::result::Res
 pub fn alpaca_sources::MusicSource::id(&self) -> &str
 pub fn alpaca_sources::MusicSource::name(&self) -> &str
 pub fn alpaca_sources::MusicSource::picture(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub fn alpaca_sources::MusicSource::set(&self, &str, &str) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::MusicSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
 pub fn alpaca_sources::MusicSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
 pub fn alpaca_sources::MusicSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
 impl alpaca_sources::MusicSource for alpaca_sources::program::ProgramSource
@@ -111,6 +148,8 @@ pub fn alpaca_sources::program::ProgramSource::audio(&self, &str, i32) -> core::
 pub fn alpaca_sources::program::ProgramSource::id(&self) -> &str
 pub fn alpaca_sources::program::ProgramSource::name(&self) -> &str
 pub fn alpaca_sources::program::ProgramSource::picture(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::set(&self, &str, &str) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::program::ProgramSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
 pub fn alpaca_sources::address(&str, &str) -> std::path::PathBuf

@@ -49,6 +49,9 @@
 //! A source may have accounts ([`account`]): the listener signs in to it from the player,
 //! and until then it lists and plays nothing. A source with none is asked as before.
 //!
+//! A source may have settings ([`settings`]): what the listener can set of it, which the
+//! player shows with the source and the source keeps.
+//!
 //! This crate depends on no other crate of Alpaca. Without `program` it opens no file and
 //! starts no program, and builds for every system.
 //!
@@ -73,9 +76,11 @@
 pub mod account;
 #[cfg(feature = "program")]
 pub mod program;
+pub mod settings;
 pub use account::{is_web, Account, Step};
 #[cfg(feature = "program")]
 pub use program::{find, ProgramSource};
+pub use settings::{Setting, Value};
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -285,6 +290,24 @@ pub trait MusicSource: Send + Sync {
     /// Says why it could not.
     fn sign_out(&self) -> Result<(), String> {
         Err(format!("{} has no accounts", self.name()))
+    }
+
+    /// What the listener can set of the source, each with the value it has; nothing for
+    /// a source with no settings.
+    ///
+    /// # Errors
+    /// Says why the source could not say just now: what it said before still holds.
+    fn settings(&self) -> Result<Vec<Setting>, String> {
+        Ok(Vec::new())
+    }
+
+    /// Sets the setting `id` to `value`, spelled as [`Value::spelled`] spells it. The
+    /// source keeps it.
+    ///
+    /// # Errors
+    /// Says why it could not, in words for the listener.
+    fn set(&self, _id: &str, _value: &str) -> Result<(), String> {
+        Err(format!("{} has no settings", self.name()))
     }
 }
 

@@ -327,6 +327,12 @@ fn a_program_that_fails_says_why_in_its_last_words() {
     assert!(source
         .sign_in(&std::sync::atomic::AtomicBool::new(false), &mut |_| {})
         .is_err());
+    // nor the one for settings: it has none, and nothing can be set
+    assert_eq!(source.settings(), Err("Test Tones has no settings".into()));
+    assert_eq!(
+        source.set("wave", "square"),
+        Err("Test Tones could not set that".into())
+    );
 }
 
 /// What the page at `address` on this computer answers: the test is the browser.
@@ -386,7 +392,50 @@ fn the_example_source_signs_the_listener_in_on_a_page_it_serves() {
     // who is signed in is kept apart from the program, where only the listener reads it
     assert!(kept.join("account.txt").is_file());
     assert!(!dir.join("account.txt").exists());
+    // what it has to set: a choice, a switch and a line to read, as they start
+    let spelled = |source: &ProgramSource| -> Vec<(String, String)> {
+        let settings = source.settings().unwrap().into_iter();
+        settings.map(|s| (s.id, s.value.spelled())).collect()
+    };
+    let pair = |id: &str, value: &str| (id.to_string(), value.to_string());
+    let made = pair("made", "20 seconds");
+    assert_eq!(
+        spelled(&source),
+        [pair("wave", "sine"), pair("soft", "0"), made.clone()]
+    );
+    let quiet = |source: &ProgramSource| {
+        let mut heard = Vec::new();
+        source
+            .audio("a4", 19_000)
+            .unwrap()
+            .read_to_end(&mut heard)
+            .unwrap();
+        let samples = heard.chunks_exact(2);
+        let loudest = samples.map(|pair| i16::from_le_bytes([pair[0], pair[1]]).abs());
+        loudest.max().unwrap()
+    };
+    assert!(quiet(&source) > 5000);
+    // set, they are kept beside who is signed in, and the sound is as they say
+    assert_eq!(source.set("wave", "square"), Ok(()));
+    assert_eq!(source.set("soft", "1"), Ok(()));
+    assert_eq!(
+        spelled(&source),
+        [pair("wave", "square"), pair("soft", "1"), made]
+    );
+    assert_eq!(quiet(&source), 1000);
+    assert!(kept.join("settings.txt").is_file());
+    // what it does not take it says why
+    assert_eq!(
+        source.set("wave", "triangle"),
+        Err("Tones: wave cannot be triangle".into())
+    );
+    assert_eq!(
+        source.set("speed", "2"),
+        Err("Tones: there is no setting speed".into())
+    );
     assert_eq!(source.sign_out(), Ok(()));
     assert_eq!(source.account(), Account::Out);
     assert!(!kept.join("account.txt").exists());
+    // signed out, what was set stays
+    assert_eq!(spelled(&source)[0], pair("wave", "square"));
 }

@@ -22,6 +22,10 @@
 //!                               say<TAB>something to tell the listener. The player stops
 //!                               the program when the listener gives up.
 //! <program> account out         forgets who was signed in
+//! <program> settings            a `setting` line for each thing the listener can set;
+//!                               nothing from a source with no settings
+//! <program> set <id> <value>    sets it: 1 or 0 for a switch, an option's value for a
+//!                               choice
 //! ```
 //!
 //! `kind` is `tracks` (every track, or with an id those of a group), `albums` (with an
@@ -34,8 +38,8 @@
 //!
 //! A program that cannot do what was asked ends with a failure, and the last line it
 //! wrote on its standard error is why, in words for the listener. A program that does
-//! not know a verb ends with a failure too, or writes nothing: `picture` and `account`
-//! are a source's to leave out.
+//! not know a verb ends with a failure too, or writes nothing: `picture`, `account` and
+//! `settings` are a source's to leave out.
 //!
 //! The program is started in its folder. Where the player has a place for it, the
 //! environment's `ALPACA_SOURCE_DATA` names a folder that is the source's to keep things
@@ -52,7 +56,7 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::{Account, Answer, MusicSource, Question, Step};
+use crate::{Account, Answer, MusicSource, Question, Setting, Step};
 
 /// The name in a program's environment of the folder that is the source's to keep things
 /// in.
@@ -323,6 +327,18 @@ impl MusicSource for ProgramSource {
                 }
             }
         }
+    }
+
+    fn settings(&self) -> Result<Vec<Setting>, String> {
+        // a program that does not know the verb fails, or says nothing: no settings
+        // are known of it either way
+        let out = self.run(&["settings"], LARGEST, "has no settings")?;
+        Ok(Setting::read(&String::from_utf8_lossy(&out)))
+    }
+
+    fn set(&self, id: &str, value: &str) -> Result<(), String> {
+        let ran = self.run(&["set", id, value], LARGEST, "could not set that");
+        ran.map(|_| ())
     }
 
     fn sign_out(&self) -> Result<(), String> {
