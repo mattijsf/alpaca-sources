@@ -19,6 +19,7 @@
 //! ```text
 //! track<TAB>id<TAB>title<TAB>artist<TAB>album<TAB>milliseconds<TAB>number<TAB>disc<TAB>year<TAB>genre<TAB>album artist
 //! group<TAB>id<TAB>name<TAB>detail
+//! stamp<TAB>text    (the answer to a question for the source's stamp)
 //! more              (when another page follows)
 //! ```
 //!
@@ -28,6 +29,11 @@
 //! source's tracks by these parts, beside the listener's files.
 //!
 //! A track's sound is 16-bit samples, two channels, 44,100 a second, the low byte first.
+//! A track's picture, the cover of its album, is a PNG or a JPEG file as it is.
+//!
+//! A source that can tell cheaply whether what it has changed says a stamp
+//! ([`Question::Stamp`]): any text, the same for as long as all its tracks are as they
+//! were. A Media Library then lists the source again only when the stamp is another.
 //!
 //! This crate depends on no other crate of Alpaca. Without `program` it opens no file and
 //! starts no program, and builds for every system.
@@ -117,6 +123,9 @@ pub enum Question {
     Search(String),
     /// The track with this id.
     Track(String),
+    /// The source's stamp: a text that stays the same while all the source has is as it
+    /// was. A source with no such text answers nothing.
+    Stamp,
 }
 
 impl Question {
@@ -129,6 +138,7 @@ impl Question {
             Question::Playlists => ("playlists", ""),
             Question::Search(words) => ("search", words),
             Question::Track(id) => ("track", id),
+            Question::Stamp => ("stamp", ""),
         }
     }
 }
@@ -142,10 +152,13 @@ pub struct Answer {
     pub groups: Vec<Group>,
     /// Whether another page follows.
     pub more: bool,
+    /// The source's stamp, in the answer to [`Question::Stamp`]; empty when it has none.
+    pub stamp: String,
 }
 
 impl Answer {
-    /// The answer in the lines a program source wrote: a `track`, a `group` or `more` a line.
+    /// The answer in the lines a program source wrote: a `track`, a `group`, a `stamp` or
+    /// `more` a line.
     /// A line that is none of these is passed over.
     pub fn read(text: &str) -> Answer {
         let mut answer = Answer::default();
@@ -171,6 +184,7 @@ impl Answer {
                     name: part(2),
                     detail: part(3),
                 }),
+                Some("stamp") => answer.stamp = part(1),
                 Some("more") => answer.more = true,
                 _ => {}
             }
@@ -196,6 +210,14 @@ pub trait MusicSource: Send + Sync {
     /// # Errors
     /// Says why the track's sound could not be opened.
     fn audio(&self, track: &str, from_ms: i32) -> Result<Box<dyn Read + Send>, String>;
+    /// The picture of `track`, the cover of the album it is on: a PNG or a JPEG file's
+    /// bytes. A source need not have pictures.
+    ///
+    /// # Errors
+    /// Says why there is no picture: the source has none, as a rule.
+    fn picture(&self, track: &str) -> Result<Vec<u8>, String> {
+        Err(format!("{} has no picture of {track}", self.name()))
+    }
 }
 
 /// The place in the playlist of `track` of the source `source`.

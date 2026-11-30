@@ -44,6 +44,7 @@ fn a_sources_lines_are_read_into_tracks_and_groups() {
          group\tg1\tAn Album\tAn Artist\n\
          something\telse\n\
          track\ttoo-short\n\
+         stamp\t2026-11-30 a\n\
          more\n",
     );
     assert_eq!(
@@ -86,6 +87,8 @@ fn a_sources_lines_are_read_into_tracks_and_groups() {
         }]
     );
     assert!(answer.more);
+    assert_eq!(answer.stamp, "2026-11-30 a");
+    assert_eq!(alpaca_sources::Question::Stamp.words(), ("stamp", ""));
     // a track's place in the playlist names its source and itself
     let place = address("fake", "albums/1/track 2");
     assert_eq!(place, Path::new("source:fake/albums/1/track 2"));
@@ -114,12 +117,14 @@ fn program(folder: &Path) -> PathBuf {
         "track\thigh\tHigh Tone\tThe Tester\tTones\t500\n",
     )
     .unwrap();
+    std::fs::write(dir.join("stamp-0.txt"), "stamp\tseven\n").unwrap();
     std::fs::write(dir.join("sound.pcm"), sound(0.5)).unwrap();
     let script = "#!/bin/sh\n\
         case \"$1\" in\n\
         describe) printf 'api\\t1\\nname\\tTest Tones\\n' ;;\n\
         ask) cat \"$2-$4.txt\" 2>/dev/null || true ;;\n\
         audio) [ \"$2\" = low ] || [ \"$2\" = high ] || exit 1; cat sound.pcm ;;\n\
+        picture) [ \"$2\" = low ] && printf 'a picture' ;;\n\
         esac\n";
     let file = dir.join("source.sh");
     std::fs::write(&file, script).unwrap();
@@ -142,6 +147,10 @@ fn a_program_is_a_source() {
     assert!(!second.more && second.tracks[0].id == "high");
     // nothing there is an empty page
     assert_eq!(source.ask(&Question::Albums, 0).unwrap(), Answer::default());
+    // its stamp, and a track's picture as the program writes it; none is said so
+    assert_eq!(source.ask(&Question::Stamp, 0).unwrap().stamp, "seven");
+    assert_eq!(source.picture("low").unwrap(), b"a picture");
+    assert!(source.picture("high").is_err());
     // the sound is what the program writes
     let mut heard = Vec::new();
     source

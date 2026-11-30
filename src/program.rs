@@ -13,10 +13,13 @@
 //!                               the answer's lines
 //! <program> audio <track> <milliseconds>
 //!                               the samples from there on, until the track is over
+//! <program> picture <track>     the cover of the track's album, a PNG or a JPEG file;
+//!                               nothing when there is none
 //! ```
 //!
 //! `kind` is `tracks` (every track, or with an id those of a group), `albums`, `artists`,
-//! `playlists`, `search` (the id is what to look for) or `track` (the one with that id).
+//! `playlists`, `search` (the id is what to look for), `track` (the one with that id) or
+//! `stamp` (a `stamp` line, the same while all the source has is as it was).
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -115,7 +118,34 @@ impl MusicSource for ProgramSource {
         let out = child.stdout.take().ok_or("the program has no output")?;
         Ok(Box::new(Running { child, out }))
     }
+
+    fn picture(&self, track: &str) -> Result<Vec<u8>, String> {
+        let mut child = self
+            .command()
+            .args(["picture", track])
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("{}: {e}", self.name))?;
+        let out = child.stdout.take().ok_or("the program has no output")?;
+        // no more is read than a picture could be
+        let mut bytes = Vec::new();
+        let read = out.take(LARGEST + 1).read_to_end(&mut bytes);
+        let _ = child.kill();
+        let _ = child.wait();
+        match read {
+            Ok(1..) if bytes.len() as u64 <= LARGEST => Ok(bytes),
+            Ok(0) => Err(format!("{} has no picture of {track}", self.name)),
+            Ok(_) => Err(format!(
+                "{}: the picture of {track} is too large",
+                self.name
+            )),
+            Err(e) => Err(format!("{}: {e}", self.name)),
+        }
+    }
 }
+
+/// The largest picture a program is read for, in bytes.
+const LARGEST: u64 = 24 * 1024 * 1024;
 
 /// A program writing a track's sound: read from until it is over, stopped when dropped.
 struct Running {

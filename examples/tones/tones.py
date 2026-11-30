@@ -14,11 +14,16 @@ for each track:
     tones.py ask <kind> <id> <page>    a page of what it has, a line each, tabs between parts
     tones.py audio <track> <ms>        the track's sound from there: 16-bit, two channels,
                                        44,100 a second, the low byte first
+    tones.py picture <track>           the cover of the track's album, a PNG file
+
+Asked for its stamp (ask stamp), it says a text that stays the same while the listener's
+tones are as they were: the Media Library then does not list them again at every start.
 """
 
 import math
 import struct
 import sys
+import zlib
 
 RATE = 44100
 SECONDS = 20
@@ -70,6 +75,28 @@ def ask(kind, group):
                 print(line(track))
     elif kind == "track" and group in EVERY:
         print(line(group))
+    elif kind == "stamp":
+        listed = "\n".join(line(track) for track in TONES)
+        print(f"stamp\t{zlib.crc32(listed.encode()):08x}")
+
+
+def picture(track):
+    """The cover of the track's album as a PNG file: a disc on a ground of the album's color."""
+    ground, disc = ((38, 70, 120), (240, 200, 90)) if track in TONES else ((120, 50, 70), (150, 220, 210))
+    size, rows = 96, bytearray()
+    for y in range(size):
+        rows.append(0)
+        for x in range(size):
+            inside = (x - size / 2) ** 2 + (y - size / 2) ** 2 < (size / 3) ** 2
+            rows += bytes(disc if inside else ground)
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    head = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    file = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(bytes(rows))) + chunk(b"IEND", b"")
+    sys.stdout.buffer.write(file)
+    sys.stdout.buffer.flush()
 
 
 def audio(track, from_ms):
@@ -90,6 +117,8 @@ def main(args):
         print("api\t1\nname\tTones")
     elif args[:1] == ["ask"] and len(args) >= 3:
         ask(args[1], args[2])
+    elif args[:1] == ["picture"] and len(args) >= 2 and args[1] in EVERY:
+        picture(args[1])
     elif args[:1] == ["audio"] and len(args) >= 3 and args[1] in EVERY:
         audio(args[1], int(args[2]))
     else:
