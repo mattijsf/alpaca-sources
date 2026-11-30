@@ -38,10 +38,15 @@ pub fn alpaca_sources::program::ProgramSource::id(&self) -> &str
 pub fn alpaca_sources::program::ProgramSource::name(&self) -> &str
 pub struct alpaca_sources::Track
 pub alpaca_sources::Track::album: alloc::string::String
+pub alpaca_sources::Track::album_artist: alloc::string::String
 pub alpaca_sources::Track::artist: alloc::string::String
+pub alpaca_sources::Track::disc: i32
+pub alpaca_sources::Track::genre: alloc::string::String
 pub alpaca_sources::Track::id: alloc::string::String
 pub alpaca_sources::Track::length_ms: i32
+pub alpaca_sources::Track::number: i32
 pub alpaca_sources::Track::title: alloc::string::String
+pub alpaca_sources::Track::year: i32
 pub const alpaca_sources::API: u32
 pub const alpaca_sources::SAMPLE_RATE: u32
 pub const alpaca_sources::SCHEME: &str

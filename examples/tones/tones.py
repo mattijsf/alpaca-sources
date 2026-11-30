@@ -20,14 +20,23 @@ SECONDS = 20
 TONES = {"a3": ("A below middle C", 220.0), "a4": ("Concert A", 440.0), "a5": ("A above", 880.0)}
 
 
+def line(track):
+    """A track as Alpaca reads it: after its length come its number on the album, the disc,
+    the year, the genre and who the album is by. A source leaves off what it does not know."""
+    title = TONES[track][0]
+    number = str(list(TONES).index(track) + 1)
+    parts = ["track", track, title, "Tones", "Steady Tones", str(SECONDS * 1000)]
+    return "\t".join(parts + [number, "1", "2026", "Test Tones", "Tones"])
+
+
 def ask(kind, group):
     if kind == "tracks" and group in ("", "all"):
-        for track, (title, _) in TONES.items():
-            print("\t".join(["track", track, title, "Tones", "Steady Tones", str(SECONDS * 1000)]))
+        for track in TONES:
+            print(line(track))
     elif kind == "albums":
         print("\t".join(["group", "all", "Steady Tones", "Tones"]))
     elif kind == "track" and group in TONES:
-        print("\t".join(["track", group, TONES[group][0], "Tones", "Steady Tones", str(SECONDS * 1000)]))
+        print(line(group))
 
 
 def audio(track, from_ms):

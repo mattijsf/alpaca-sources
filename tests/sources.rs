@@ -40,6 +40,7 @@ fn a_sources_lines_are_read_into_tracks_and_groups() {
     let answer = Answer::read(
         "track\tt1\tA Song\tAn Artist\tAn Album\t183000\r\n\
          track\tt2\tNo More Known\n\
+         track\tt3\tAll Said\tA Guest\tAn Album\t60000\t7\t2\t1999\tJazz\tAn Artist\tand more\n\
          group\tg1\tAn Album\tAn Artist\n\
          something\telse\n\
          track\ttoo-short\n\
@@ -54,11 +55,25 @@ fn a_sources_lines_are_read_into_tracks_and_groups() {
                 artist: "An Artist".into(),
                 album: "An Album".into(),
                 length_ms: 183_000,
+                ..Track::default()
             },
             Track {
                 id: "t2".into(),
                 title: "No More Known".into(),
                 ..Track::default()
+            },
+            // every part there is, and one a later version may add, which is passed over
+            Track {
+                id: "t3".into(),
+                title: "All Said".into(),
+                artist: "A Guest".into(),
+                album: "An Album".into(),
+                length_ms: 60_000,
+                number: 7,
+                disc: 2,
+                year: 1999,
+                genre: "Jazz".into(),
+                album_artist: "An Artist".into(),
             },
         ]
     );

@@ -17,10 +17,15 @@
 //! An answer is lines of text, the parts with tabs between:
 //!
 //! ```text
-//! track<TAB>id<TAB>title<TAB>artist<TAB>album<TAB>milliseconds
+//! track<TAB>id<TAB>title<TAB>artist<TAB>album<TAB>milliseconds<TAB>number<TAB>disc<TAB>year<TAB>genre<TAB>album artist
 //! group<TAB>id<TAB>name<TAB>detail
 //! more              (when another page follows)
 //! ```
+//!
+//! A `track` line may end after its title or after any later part: what is left off is not
+//! known. The number is the track's on its album, and the album artist says who the album
+//! is by where that is not the track's artist, as on a compilation. A Media Library files a
+//! source's tracks by these parts, beside the listener's files.
 //!
 //! A track's sound is 16-bit samples, two channels, 44,100 a second, the low byte first.
 //!
@@ -32,9 +37,10 @@
 //! ```
 //! use alpaca_sources::{address, parts, Answer};
 //!
-//! let answer = Answer::read("track\tt1\tA Song\tSomebody\tAn Album\t183000\nmore\n");
+//! let answer = Answer::read("track\tt1\tA Song\tSomebody\tAn Album\t183000\t4\t1\t1999\nmore\n");
 //! assert_eq!(answer.tracks[0].title, "A Song");
 //! assert_eq!(answer.tracks[0].length_ms, 183_000);
+//! assert_eq!((answer.tracks[0].number, answer.tracks[0].year), (4, 1999));
 //! assert!(answer.more);
 //!
 //! let at = address("tones", "t1");
@@ -73,6 +79,16 @@ pub struct Track {
     pub album: String,
     /// How long it is, in milliseconds; 0 when not known.
     pub length_ms: i32,
+    /// Its number on the album; 0 when not known.
+    pub number: i32,
+    /// The disc of the album it is on; 0 when not known.
+    pub disc: i32,
+    /// The year it came out; 0 when not known.
+    pub year: i32,
+    /// Its genre; empty when not known.
+    pub genre: String,
+    /// Who the album is by, where that is not the track's artist; empty when not said.
+    pub album_artist: String,
 }
 
 /// Something that holds tracks: an album, an artist, a playlist.
@@ -136,13 +152,19 @@ impl Answer {
         for line in text.lines() {
             let parts: Vec<&str> = line.trim_end_matches('\r').split('\t').collect();
             let part = |n: usize| parts.get(n).copied().unwrap_or("").to_string();
+            let number = |n: usize| parts.get(n).and_then(|p| p.parse().ok()).unwrap_or(0);
             match parts.first().copied() {
                 Some("track") if parts.len() >= 3 => answer.tracks.push(Track {
                     id: part(1),
                     title: part(2),
                     artist: part(3),
                     album: part(4),
-                    length_ms: part(5).parse().unwrap_or(0),
+                    length_ms: number(5),
+                    number: number(6),
+                    disc: number(7),
+                    year: number(8),
+                    genre: part(9),
+                    album_artist: part(10),
                 }),
                 Some("group") if parts.len() >= 3 => answer.groups.push(Group {
                     id: part(1),
