@@ -8,7 +8,7 @@ use std::path::Path;
 #[cfg(unix)]
 use std::path::PathBuf;
 
-use alpaca_sources::{address, parts, Answer, Group, Track};
+use alpaca_sources::{address, is_web, parts, Account, Answer, Group, Step, Track};
 // a program is a script here, which only a Unix runs
 #[cfg(unix)]
 use alpaca_sources::{MusicSource, ProgramSource, Question};
@@ -122,9 +122,22 @@ fn program(folder: &Path) -> PathBuf {
     let script = "#!/bin/sh\n\
         case \"$1\" in\n\
         describe) printf 'api\\t1\\nname\\tTest Tones\\n' ;;\n\
-        ask) cat \"$2-$4.txt\" 2>/dev/null || true ;;\n\
+        ask) if [ \"$2\" = playlists ]; then echo 'first this' >&2; echo ' the shop is closed ' >&2; exit 3; fi\n\
+        cat \"$2-$4.txt\" 2>/dev/null || true ;;\n\
         audio) [ \"$2\" = low ] || [ \"$2\" = high ] || exit 1; cat sound.pcm ;;\n\
-        picture) [ \"$2\" = low ] && printf 'a picture' ;;\n\
+        picture) if [ \"$2\" = slow ]; then printf 'a slow picture'; exec 1>&-; sleep 30; fi\n\
+        [ \"$2\" = low ] && printf 'a picture' ;;\n\
+        account) who=\"$ALPACA_SOURCE_DATA/who\"\n\
+        case \"$2\" in\n\
+        '') if [ -f \"$who\" ]; then printf 'account\\tin\\t%s\\n' \"$(cat \"$who\")\"; else printf 'account\\tout\\n'; fi ;;\n\
+        in) printf 'open\\thttps://shop.example/in\\nopen\\tfile:///etc/passwd\\nsay\\tType 1234 there\\n'\n\
+        while [ -f talks ]; do printf 'say\\tStill waiting\\n'; sleep 0.01; done\n\
+        while [ ! -f answer ]; do sleep 0.02; done\n\
+        if [ \"$(cat answer)\" = no ]; then echo 'the shop said no' >&2; exit 1; fi\n\
+        printf 'A Listener' > \"$who\" ;;\n\
+        out) rm -f \"$who\" ;;\n\
+        esac ;;\n\
+        *) exit 2 ;;\n\
         esac\n";
     let file = dir.join("source.sh");
     std::fs::write(&file, script).unwrap();
@@ -163,4 +176,196 @@ fn a_program_is_a_source() {
     assert!(ProgramSource::open(&folder).is_none());
     std::fs::write(dir.join("source.txt"), "name\tNo Program\n").unwrap();
     assert!(ProgramSource::open(&dir).is_none());
+}
+
+#[test]
+fn a_sources_lines_say_who_is_signed_in_and_how_to_sign_in() {
+    assert_eq!(Account::read("account\tout\r\n"), Account::Out);
+    assert_eq!(
+        Account::read("something\naccount\tin\tA Listener\n"),
+        Account::In("A Listener".into())
+    );
+    assert_eq!(Account::read("account\tin\n"), Account::In(String::new()));
+    // a source that says nothing of an account has none
+    assert_eq!(Account::read("track\tt1\tA Song\n"), Account::None);
+    assert_eq!(Account::read("account\tperhaps\n"), Account::None);
+    assert_eq!(
+        Step::read("open\thttps://shop.example/in?code=12\r"),
+        Some(Step::Open("https://shop.example/in?code=12".into()))
+    );
+    assert_eq!(
+        Step::read("say\tType 1234 there"),
+        Some(Step::Say("Type 1234 there".into()))
+    );
+    // only a page on the web is opened, and other lines are passed over
+    for line in [
+        "open\tfile:///etc/passwd",
+        "open\tsomething://else",
+        "open\thttps://",
+        "open\thttps://shop.example/a b",
+        "open",
+        "say\t",
+        "track\tt1\tA Song",
+    ] {
+        assert_eq!(Step::read(line), None, "{line}");
+    }
+    assert!(is_web("http://127.0.0.1:5588/login"));
+    assert!(!is_web("HTTPS://shop.example") && !is_web("https://shop.example\n"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_program_says_who_is_signed_in_and_signs_the_listener_in_and_out() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let folder = scratch("account");
+    let dir = program(&folder);
+    let kept = folder.join("Source Data").join("tones");
+    let source = ProgramSource::open(&dir).unwrap().keeping(&kept);
+    // the folder that is its to keep things in is made for it, for the listener alone
+    assert_eq!(source.account(), Account::Out);
+    let mode = std::fs::metadata(&kept).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+    // a sign-in the shop refuses says why in the program's last words
+    let never = AtomicBool::new(false);
+    std::fs::write(dir.join("answer"), "no").unwrap();
+    let mut steps = Vec::new();
+    let refused = source.sign_in(&never, &mut |step| steps.push(step));
+    assert_eq!(refused, Err("Test Tones: the shop said no".into()));
+    // what it said on the way: the page that is not on the web was passed over
+    assert_eq!(
+        steps,
+        [
+            Step::Open("https://shop.example/in".into()),
+            Step::Say("Type 1234 there".into()),
+        ]
+    );
+    assert_eq!(source.account(), Account::Out);
+    // one the listener gives up is stopped, and nobody is signed in
+    std::fs::remove_file(dir.join("answer")).unwrap();
+    let stop = AtomicBool::new(false);
+    let stopped = source.sign_in(&stop, &mut |step| {
+        if matches!(step, Step::Say(_)) {
+            stop.store(true, Ordering::Relaxed);
+        }
+    });
+    assert_eq!(stopped, Err("Test Tones: the sign-in was stopped".into()));
+    assert_eq!(source.account(), Account::Out);
+    // and so is one that goes on talking
+    std::fs::write(dir.join("talks"), "").unwrap();
+    stop.store(false, Ordering::Relaxed);
+    let mut heard = 0;
+    let stopped = source.sign_in(&stop, &mut |_| {
+        heard += 1;
+        stop.store(heard > 5, Ordering::Relaxed);
+    });
+    assert_eq!(stopped, Err("Test Tones: the sign-in was stopped".into()));
+    std::fs::remove_file(dir.join("talks")).unwrap();
+    // one that works
+    std::fs::write(dir.join("answer"), "yes").unwrap();
+    assert_eq!(source.sign_in(&never, &mut |_| {}), Ok(()));
+    assert_eq!(source.account(), Account::In("A Listener".into()));
+    // the program's folder replaced by a newer copy: still signed in
+    std::fs::remove_dir_all(&dir).unwrap();
+    let dir = program(&folder);
+    let source = ProgramSource::open(&dir).unwrap().keeping(&kept);
+    assert_eq!(source.account(), Account::In("A Listener".into()));
+    assert_eq!(source.sign_out(), Ok(()));
+    assert_eq!(source.account(), Account::Out);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_program_that_fails_says_why_in_its_last_words() {
+    let folder = scratch("why");
+    let dir = program(&folder);
+    let source = ProgramSource::open(&dir).unwrap();
+    assert_eq!(
+        source.ask(&Question::Playlists, 0),
+        Err("Test Tones: the shop is closed".into())
+    );
+    // one that says nothing is named
+    assert_eq!(
+        source.picture("high"),
+        Err("Test Tones has no picture of high".into())
+    );
+    let mut heard = Vec::new();
+    let failed = source.audio("gone", 0).unwrap().read_to_end(&mut heard);
+    assert_eq!(
+        failed.unwrap_err().to_string(),
+        "Test Tones could not play this"
+    );
+    assert!(heard.is_empty());
+    // a program that wrote all it had and stays on is not waited for
+    let asked = std::time::Instant::now();
+    assert_eq!(source.picture("slow").unwrap(), b"a slow picture");
+    assert!(asked.elapsed() < std::time::Duration::from_secs(10));
+    // a program with no accounts does not know the verb, and is one with none
+    std::fs::write(dir.join("source.sh"), "#!/bin/sh\nexit 1\n").unwrap();
+    assert_eq!(source.account(), Account::None);
+    assert!(source
+        .sign_in(&std::sync::atomic::AtomicBool::new(false), &mut |_| {})
+        .is_err());
+}
+
+/// What the page at `address` on this computer answers: the test is the browser.
+#[cfg(unix)]
+fn fetched(address: &str) -> String {
+    use std::io::Write;
+    let rest = address.strip_prefix("http://").unwrap();
+    let (host, path) = rest.split_once('/').unwrap();
+    let mut page = std::net::TcpStream::connect(host).unwrap();
+    write!(page, "GET /{path} HTTP/1.0\r\n\r\n").unwrap();
+    let mut answer = String::new();
+    page.read_to_string(&mut answer).unwrap();
+    answer
+}
+
+#[cfg(unix)]
+#[test]
+fn the_example_source_signs_the_listener_in_on_a_page_it_serves() {
+    use std::sync::atomic::AtomicBool;
+    let python = std::process::Command::new("python3")
+        .arg("--version")
+        .output();
+    if !python.is_ok_and(|ran| ran.status.success()) {
+        eprintln!("skipped: the example source needs python3");
+        return;
+    }
+    let folder = scratch("example");
+    let dir = folder.join("Sources").join("tones");
+    std::fs::create_dir_all(&dir).unwrap();
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/tones");
+    for file in ["source.txt", "tones.py"] {
+        std::fs::copy(example.join(file), dir.join(file)).unwrap();
+    }
+    let kept = folder.join("Source Data").join("tones");
+    let source = ProgramSource::open(&dir).unwrap().keeping(&kept);
+    // nobody is signed in: it lists and plays nothing, and says why
+    assert_eq!(source.account(), Account::Out);
+    let all = Question::Tracks(String::new());
+    assert_eq!(source.ask(&all, 0), Err("Tones: sign in first".into()));
+    let mut heard = Vec::new();
+    let silent = source.audio("a4", 0).unwrap().read_to_end(&mut heard);
+    assert_eq!(silent.unwrap_err().to_string(), "Tones: sign in first");
+    // the page it asks to have opened is asked for, and told who is listening
+    let mut said = Vec::new();
+    let done = source.sign_in(&AtomicBool::new(false), &mut |step| {
+        if let Step::Open(page) = &step {
+            assert!(fetched(page).contains("Sign in to Tones"));
+            let answer = fetched(&format!("{page}in?who=A+%3CTester%3E"));
+            assert!(answer.contains("Signed in as A &lt;Tester&gt;"), "{answer}");
+        }
+        said.push(step);
+    });
+    assert_eq!(done, Ok(()));
+    assert!(matches!(said[0], Step::Open(_)) && matches!(said[1], Step::Say(_)));
+    assert_eq!(source.account(), Account::In("A <Tester>".into()));
+    assert_eq!(source.ask(&all, 0).unwrap().tracks.len(), 3);
+    // who is signed in is kept apart from the program, where only the listener reads it
+    assert!(kept.join("account.txt").is_file());
+    assert!(!dir.join("account.txt").exists());
+    assert_eq!(source.sign_out(), Ok(()));
+    assert_eq!(source.account(), Account::Out);
+    assert!(!kept.join("account.txt").exists());
 }

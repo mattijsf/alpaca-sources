@@ -35,6 +35,9 @@
 //! ([`Question::Stamp`]): any text, the same for as long as all its tracks are as they
 //! were. A Media Library then lists the source again only when the stamp is another.
 //!
+//! A source may have accounts ([`account`]): the listener signs in to it from the player,
+//! and until then it lists and plays nothing. A source with none is asked as before.
+//!
 //! This crate depends on no other crate of Alpaca. Without `program` it opens no file and
 //! starts no program, and builds for every system.
 //!
@@ -56,13 +59,16 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+pub mod account;
 #[cfg(feature = "program")]
 pub mod program;
+pub use account::{is_web, Account, Step};
 #[cfg(feature = "program")]
 pub use program::{find, ProgramSource};
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 
 /// The version of the lines a program source answers in.
 pub const API: u32 = 1;
@@ -217,6 +223,27 @@ pub trait MusicSource: Send + Sync {
     /// Says why there is no picture: the source has none, as a rule.
     fn picture(&self, track: &str) -> Result<Vec<u8>, String> {
         Err(format!("{} has no picture of {track}", self.name()))
+    }
+    /// How the listener stands with the source's account. A source need not have
+    /// accounts.
+    fn account(&self) -> Account {
+        Account::None
+    }
+    /// Signs the listener in, which may take as long as the listener does: each thing
+    /// the source says on the way goes to `told`, and it gives up once `stop` is set.
+    ///
+    /// # Errors
+    /// Says why nobody was signed in: the source's own words, for the listener.
+    fn sign_in(&self, stop: &AtomicBool, told: &mut dyn FnMut(Step)) -> Result<(), String> {
+        let _ = (stop, told);
+        Err(format!("{} has no accounts", self.name()))
+    }
+    /// Signs the listener out: the source forgets who was signed in.
+    ///
+    /// # Errors
+    /// Says why it could not.
+    fn sign_out(&self) -> Result<(), String> {
+        Err(format!("{} has no accounts", self.name()))
     }
 }
 

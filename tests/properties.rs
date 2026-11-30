@@ -2,7 +2,7 @@
 
 //! What holds for any answer a source could give, tried with random ones.
 
-use alpaca_sources::{address, parts, Answer};
+use alpaca_sources::{address, parts, Account, Answer, Step};
 use proptest::prelude::*;
 
 /// A part of a line: any text with no tab and no line end in it.
@@ -14,6 +14,14 @@ proptest! {
     #[test]
     fn any_text_is_read_without_a_panic(text in any::<String>()) {
         let _ = Answer::read(&text);
+        let _ = Account::read(&text);
+        let _ = Step::read(&text);
+    }
+
+    #[test]
+    fn who_is_signed_in_is_read_back(who in part()) {
+        let said = Account::read(&format!("account\tin\t{who}\n"));
+        prop_assert_eq!(said, Account::In(who));
     }
 
     #[test]

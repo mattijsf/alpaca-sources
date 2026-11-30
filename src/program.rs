@@ -15,18 +15,44 @@
 //!                               the samples from there on, until the track is over
 //! <program> picture <track>     the cover of the track's album, a PNG or a JPEG file;
 //!                               nothing when there is none
+//! <program> account             account<TAB>out, or account<TAB>in<TAB>who is signed in;
+//!                               nothing from a source with no accounts
+//! <program> account in          signs the listener in, and ends once that is done. While
+//!                               it runs, a line each: open<TAB>a page for the browser,
+//!                               say<TAB>something to tell the listener. The player stops
+//!                               the program when the listener gives up.
+//! <program> account out         forgets who was signed in
 //! ```
 //!
 //! `kind` is `tracks` (every track, or with an id those of a group), `albums`, `artists`,
 //! `playlists`, `search` (the id is what to look for), `track` (the one with that id) or
 //! `stamp` (a `stamp` line, the same while all the source has is as it was).
+//!
+//! A program that cannot do what was asked ends with a failure, and the last line it
+//! wrote on its standard error is why, in words for the listener. A program that does
+//! not know a verb ends with a failure too, or writes nothing: `picture` and `account`
+//! are a source's to leave out.
+//!
+//! The program is started in its folder. Where the player has a place for it, the
+//! environment's `ALPACA_SOURCE_DATA` names a folder that is the source's to keep things
+//! in between runs: who is signed in, what it fetched. It is apart from the program's
+//! folder, so a newer copy of the source replaces that one whole and loses nothing. On a
+//! Unix it is made for the listener alone; elsewhere it has the rights of the folder the
+//! app keeps its settings in.
 
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use crate::{Answer, MusicSource, Question};
+use crate::{Account, Answer, MusicSource, Question, Step};
+
+/// The name in a program's environment of the folder that is the source's to keep things
+/// in.
+pub const DATA: &str = "ALPACA_SOURCE_DATA";
 
 /// A source that is a program of its own, started for each question and each track.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +63,8 @@ pub struct ProgramSource {
     run: Vec<String>,
     /// The folder it is in, which it is started in.
     folder: PathBuf,
+    /// The folder that is the source's to keep things in, when the player has one for it.
+    kept: Option<PathBuf>,
 }
 
 impl ProgramSource {
@@ -65,11 +93,21 @@ impl ProgramSource {
             name,
             run,
             folder: folder.to_path_buf(),
+            kept: None,
         })
     }
 
-    /// The program, ready to be given a question.
-    fn command(&self) -> Command {
+    /// The source with `folder` as the one that is its to keep things in: made before the
+    /// program is started, on a Unix for the listener alone, and named in the program's
+    /// environment ([`DATA`]).
+    #[must_use]
+    pub fn keeping(mut self, folder: &Path) -> ProgramSource {
+        self.kept = Some(folder.to_path_buf());
+        self
+    }
+
+    /// The program, ready to be given `words`.
+    fn command(&self, words: &[&str]) -> Command {
         let first = &self.run[0];
         let own = self.folder.join(first);
         let mut command = if own.is_file() {
@@ -79,10 +117,131 @@ impl ProgramSource {
         };
         command
             .args(&self.run[1..])
+            .args(words)
             .current_dir(&self.folder)
             .stdin(Stdio::null())
-            .stderr(Stdio::null());
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Some(kept) = &self.kept {
+            make(kept);
+            command.env(DATA, kept);
+        }
         command
+    }
+
+    /// The program started with `words`, and what it writes.
+    fn start(&self, words: &[&str]) -> Result<(Started, ChildStdout), String> {
+        let mut child = self
+            .command(words)
+            .spawn()
+            .map_err(|e| format!("{}: {e}", self.name))?;
+        let (saying, said) = channel();
+        if let Some(errors) = child.stderr.take() {
+            let read = move || {
+                let _ = saying.send(last_line(errors));
+            };
+            // without the thread nothing is known of why; the program runs all the same
+            let _ = std::thread::Builder::new()
+                .name("source says".into())
+                .spawn(read);
+        }
+        let out = child.stdout.take();
+        let program = Started { child, said };
+        out.map(|out| (program, out))
+            .ok_or_else(|| format!("{}: the program has no output", self.name))
+    }
+
+    /// The program run with `words` to its end: what it wrote, of `most` bytes at most.
+    /// A failure says why in the program's words, or with `failed` after its name when it
+    /// said nothing.
+    fn run(&self, words: &[&str], most: u64, failed: &str) -> Result<Vec<u8>, String> {
+        let (mut program, out) = self.start(words)?;
+        let mut bytes = Vec::new();
+        let read = out.take(most).read_to_end(&mut bytes);
+        if bytes.len() as u64 >= most {
+            return Err(format!("{}: too much to read", self.name));
+        }
+        read.map_err(|e| format!("{}: {e}", self.name))?;
+        match program.end() {
+            Ok(()) => Ok(bytes),
+            Err(said) => Err(self.why(&said, failed)),
+        }
+    }
+
+    /// Why the program failed, for the listener: what it `said`, or `failed` when it
+    /// said nothing.
+    fn why(&self, said: &str, failed: &str) -> String {
+        if said.is_empty() {
+            format!("{} {failed}", self.name)
+        } else {
+            format!("{}: {said}", self.name)
+        }
+    }
+}
+
+/// Makes the folder a source keeps things in, where it is not there: on a Unix for the
+/// listener alone.
+fn make(folder: &Path) {
+    if folder.is_dir() {
+        return;
+    }
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    let _ = builder.create(folder);
+}
+
+/// The last line of what a program wrote on its standard error, read until it closes it:
+/// why it failed, when it did. No more is kept than a line could be.
+fn last_line(mut errors: ChildStderr) -> String {
+    let (mut tail, mut block) = (Vec::new(), [0u8; 1024]);
+    while let Ok(read @ 1..) = errors.read(&mut block) {
+        tail.extend_from_slice(&block[..read]);
+        let over = tail.len().saturating_sub(2 * block.len());
+        tail.drain(..over);
+    }
+    let text = String::from_utf8_lossy(&tail);
+    let line = text.lines().rev().map(str::trim).find(|l| !l.is_empty());
+    line.unwrap_or("").chars().take(LONGEST_WHY).collect()
+}
+
+/// A program that runs: ended when dropped.
+struct Started {
+    child: Child,
+    /// The last line it wrote on its standard error, once it closed it.
+    said: Receiver<String>,
+}
+
+impl Started {
+    /// Waits for the program to end, which it does as a rule the moment it has written
+    /// all it had. One that stays on after that is not waited for long, and is ended
+    /// when this is dropped.
+    ///
+    /// # Errors
+    /// What it said last on its standard error when it ended with a failure; empty when
+    /// it said nothing.
+    fn end(&mut self) -> Result<(), String> {
+        let until = Instant::now() + ENDS_WITHIN;
+        let failed = loop {
+            match self.child.try_wait() {
+                Ok(Some(status)) => break !status.success(),
+                Ok(None) if Instant::now() < until => std::thread::sleep(END_LOOKED_AT),
+                _ => break false,
+            }
+        };
+        if !failed {
+            return Ok(());
+        }
+        // something the program started may hold its standard error open: not waited for
+        Err(self.said.recv_timeout(SAID_WITHIN).unwrap_or_default())
+    }
+}
+
+impl Drop for Started {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
@@ -97,78 +256,121 @@ impl MusicSource for ProgramSource {
 
     fn ask(&self, question: &Question, page: u32) -> Result<Answer, String> {
         let (kind, id) = question.words();
-        let out = self
-            .command()
-            .args(["ask", kind, id, &page.to_string()])
-            .output()
-            .map_err(|e| format!("{}: {e}", self.name))?;
-        if !out.status.success() {
-            return Err(format!("{} could not answer", self.name));
-        }
-        Ok(Answer::read(&String::from_utf8_lossy(&out.stdout)))
+        let words = ["ask", kind, id, &page.to_string()];
+        let out = self.run(&words, LARGEST, "could not answer")?;
+        Ok(Answer::read(&String::from_utf8_lossy(&out)))
     }
 
     fn audio(&self, track: &str, from_ms: i32) -> Result<Box<dyn Read + Send>, String> {
-        let mut child = self
-            .command()
-            .args(["audio", track, &from_ms.max(0).to_string()])
-            .stdout(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("{}: {e}", self.name))?;
-        let out = child.stdout.take().ok_or("the program has no output")?;
-        Ok(Box::new(Running { child, out }))
+        let from = from_ms.max(0).to_string();
+        let (program, out) = self.start(&["audio", track, &from])?;
+        Ok(Box::new(Sound {
+            name: self.name.clone(),
+            program,
+            out,
+            over: false,
+        }))
     }
 
     fn picture(&self, track: &str) -> Result<Vec<u8>, String> {
-        let mut child = self
-            .command()
-            .args(["picture", track])
-            .stdout(Stdio::piped())
-            .spawn()
+        let none = format!("has no picture of {track}");
+        let bytes = self.run(&["picture", track], LARGEST, &none)?;
+        if bytes.is_empty() {
+            return Err(self.why("", &none));
+        }
+        Ok(bytes)
+    }
+
+    fn account(&self) -> Account {
+        // a program that does not know the verb has no accounts
+        let out = self.run(&["account"], LARGEST, "").unwrap_or_default();
+        Account::read(&String::from_utf8_lossy(&out))
+    }
+
+    fn sign_in(&self, stop: &AtomicBool, told: &mut dyn FnMut(Step)) -> Result<(), String> {
+        let (mut program, out) = self.start(&["account", "in"])?;
+        let (reading, lines) = channel();
+        let read = move || {
+            for line in BufReader::new(out).lines().map_while(Result::ok) {
+                if reading.send(line).is_err() {
+                    break;
+                }
+            }
+        };
+        std::thread::Builder::new()
+            .name("source sign-in".into())
+            .spawn(read)
             .map_err(|e| format!("{}: {e}", self.name))?;
-        let out = child.stdout.take().ok_or("the program has no output")?;
-        // no more is read than a picture could be
-        let mut bytes = Vec::new();
-        let read = out.take(LARGEST + 1).read_to_end(&mut bytes);
-        let _ = child.kill();
-        let _ = child.wait();
-        match read {
-            Ok(1..) if bytes.len() as u64 <= LARGEST => Ok(bytes),
-            Ok(0) => Err(format!("{} has no picture of {track}", self.name)),
-            Ok(_) => Err(format!(
-                "{}: the picture of {track} is too large",
-                self.name
-            )),
-            Err(e) => Err(format!("{}: {e}", self.name)),
+        loop {
+            // dropping the program ends it
+            if stop.load(Ordering::Relaxed) {
+                return Err(format!("{}: the sign-in was stopped", self.name));
+            }
+            match lines.recv_timeout(STOP_LOOKED_AT) {
+                Ok(line) => {
+                    if let Some(step) = Step::read(&line) {
+                        told(step);
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => {
+                    let ended = program.end();
+                    return ended.map_err(|said| self.why(&said, "did not sign in"));
+                }
+            }
         }
     }
-}
 
-/// The largest picture a program is read for, in bytes.
-const LARGEST: u64 = 24 * 1024 * 1024;
-
-/// A program writing a track's sound: read from until it is over, stopped when dropped.
-struct Running {
-    child: Child,
-    out: std::process::ChildStdout,
-}
-
-impl Read for Running {
-    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        self.out.read(buffer)
+    fn sign_out(&self) -> Result<(), String> {
+        let ran = self.run(&["account", "out"], LARGEST, "could not sign out");
+        ran.map(|_| ())
     }
 }
 
-impl Drop for Running {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+/// The most a program is read for one question or one picture, in bytes.
+const LARGEST: u64 = 24 * 1024 * 1024;
+/// The most letters kept of why a program failed.
+const LONGEST_WHY: usize = 300;
+/// How long a program that wrote all it had is given to end, and how often that is
+/// looked at.
+const ENDS_WITHIN: Duration = Duration::from_secs(2);
+const END_LOOKED_AT: Duration = Duration::from_millis(2);
+/// How long a program that ended is given to have its last words read.
+const SAID_WITHIN: Duration = Duration::from_millis(200);
+/// How often a sign-in looks whether it was stopped.
+const STOP_LOOKED_AT: Duration = Duration::from_millis(50);
+
+/// A program writing a track's sound: read from until it is over, stopped when dropped.
+struct Sound {
+    name: String,
+    program: Started,
+    out: ChildStdout,
+    /// Whether the program's end was looked at.
+    over: bool,
+}
+
+impl Read for Sound {
+    /// What the program wrote. At the end of it, a program that ended with a failure is
+    /// an error that says why, once.
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.out.read(buffer)?;
+        if read == 0 && !buffer.is_empty() && !std::mem::replace(&mut self.over, true) {
+            if let Err(said) = self.program.end() {
+                let why = if said.is_empty() {
+                    format!("{} could not play this", self.name)
+                } else {
+                    format!("{}: {said}", self.name)
+                };
+                return Err(std::io::Error::other(why));
+            }
+        }
+        Ok(read)
     }
 }
 
 /// The program sources in the folders of `folder`, by their ids in order: the listener's
-/// `Sources` folder.
-pub fn find(folder: &Path) -> Vec<Arc<dyn MusicSource>> {
+/// `Sources` folder. With `kept`, each has the folder of its id in it to keep things in.
+pub fn find(folder: &Path, kept: Option<&Path>) -> Vec<Arc<dyn MusicSource>> {
     let mut found: Vec<ProgramSource> = std::fs::read_dir(folder)
         .map(|entries| {
             entries
@@ -180,6 +382,10 @@ pub fn find(folder: &Path) -> Vec<Arc<dyn MusicSource>> {
     found.sort_by(|a, b| a.id.cmp(&b.id));
     found
         .into_iter()
+        .map(|source| match kept.map(|kept| kept.join(&source.id)) {
+            Some(kept) => source.keeping(&kept),
+            None => source,
+        })
         .map(|source| Arc::new(source) as Arc<dyn MusicSource>)
         .collect()
 }

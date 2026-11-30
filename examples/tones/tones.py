@@ -4,7 +4,8 @@
 
 It is laid out as a music service is: three tones are the listener's, and are what the
 Media Library files; six more can be played and are found by a search or through a
-playlist.
+playlist. And as a service has, it has an account: until the listener signs in, in
+Alpaca's Preferences under Sources, it lists and plays nothing.
 
 Copy this folder into the Sources folder beside Alpaca's settings and it shows in the main
 menu under Play and in the Media Library. Alpaca starts the program for each question and
@@ -15,14 +16,32 @@ for each track:
     tones.py audio <track> <ms>        the track's sound from there: 16-bit, two channels,
                                        44,100 a second, the low byte first
     tones.py picture <track>           the cover of the track's album, a PNG file
+    tones.py account                   who is signed in: account<TAB>in<TAB>who, or
+                                       account<TAB>out
+    tones.py account in                signs the listener in, and ends when that is done
+    tones.py account out               forgets who was signed in
 
 Asked for its stamp (ask stamp), it says a text that stays the same while the listener's
 tones are as they were: the Media Library then does not list them again at every start.
+
+The sign-in is a pretend one, done the way a real one is. The program serves a page on
+this computer and asks Alpaca to open it in the browser (open<TAB>address), says what it
+waits for (say<TAB>text), and ends once the listener has said on that page who they are.
+Who is signed in is kept in a file in the folder Alpaca names in ALPACA_SOURCE_DATA,
+which stays when this folder is replaced by a newer copy.
+
+What it cannot do it says on its standard error and ends with a failure: Alpaca shows
+the last line to the listener.
 """
 
+import html
+import http.server
 import math
+import os
 import struct
 import sys
+import time
+import urllib.parse
 import zlib
 
 RATE = 44100
@@ -112,9 +131,79 @@ def audio(track, from_ms):
     out.flush()
 
 
+def kept():
+    """The file that says who is signed in."""
+    folder = os.environ.get("ALPACA_SOURCE_DATA") or os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(folder, "account.txt")
+
+
+def who():
+    """Who is signed in; nothing when nobody is."""
+    try:
+        with open(kept(), encoding="utf-8") as file:
+            return file.read().strip()
+    except OSError:
+        return ""
+
+
+PAGE = """<!doctype html><meta charset="utf-8"><title>Tones</title>
+<body style="font: 16px system-ui; margin: 3em auto; max-width: 24em">
+<h1>Sign in to Tones</h1>
+<form action="/in"><p>Who is listening? <input name="who" value="A Listener" autofocus></p>
+<p><button>Sign In</button></p></form>"""
+DONE = """<!doctype html><meta charset="utf-8"><title>Tones</title>
+<body style="font: 16px system-ui; margin: 3em auto; max-width: 24em">
+<h1>Signed in as %s</h1><p>This page can be closed. Alpaca has the tones now.</p>"""
+
+
+def sign_in():
+    """Serves the page the listener signs in on, and ends once they did, or after five
+    minutes."""
+    signed = []
+
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked = urllib.parse.urlparse(self.path)
+            name = urllib.parse.parse_qs(asked.query).get("who", [""])[0].strip()
+            if asked.path == "/in" and name:
+                signed.append(" ".join(name.split()))
+                page = DONE % html.escape(signed[0])
+            else:
+                page = PAGE
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(page.encode())
+
+        def log_message(self, *args):
+            pass
+
+    # any free port, reached from this computer alone
+    server = http.server.HTTPServer(("127.0.0.1", 0), Page)
+    server.timeout = 1
+    print(f"open\thttp://127.0.0.1:{server.server_port}/", flush=True)
+    print("say\tWaiting for you on the page that opened in the browser", flush=True)
+    until = time.monotonic() + 300
+    while not signed:
+        if time.monotonic() > until:
+            sys.exit("nobody signed in within five minutes")
+        server.handle_request()
+    with open(kept(), "w", encoding="utf-8") as file:
+        file.write(signed[0])
+
+
 def main(args):
     if args[:1] == ["describe"]:
         print("api\t1\nname\tTones")
+    elif args == ["account"]:
+        print(f"account\tin\t{who()}" if who() else "account\tout")
+    elif args == ["account", "in"]:
+        sign_in()
+    elif args == ["account", "out"]:
+        if who():
+            os.remove(kept())
+    elif not who():
+        sys.exit("sign in first")
     elif args[:1] == ["ask"] and len(args) >= 3:
         ask(args[1], args[2])
     elif args[:1] == ["picture"] and len(args) >= 2 and args[1] in EVERY:
