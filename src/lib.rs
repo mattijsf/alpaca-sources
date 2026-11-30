@@ -40,7 +40,11 @@
 //! answers nothing.
 //!
 //! A track's sound is 16-bit samples, two channels, 44,100 a second, the low byte first.
-//! A track's picture, the cover of its album, is a PNG or a JPEG file as it is.
+//! A track's picture, the cover of its album, is a PNG or a JPEG file as it is. An
+//! album a source named as a group is asked for its picture by the group's id, the same
+//! way: a Media Library shows the cover of an album it holds no track of. So an album's
+//! id is not also a track's: a source whose ids are numbers of each kind says the kind
+//! in the id.
 //!
 //! A source that can tell cheaply whether what it has changed says a stamp
 //! ([`Question::Stamp`]): any text, the same for as long as all its tracks are as they
@@ -263,7 +267,8 @@ pub trait MusicSource: Send + Sync {
     /// Says why the track's sound could not be opened.
     fn audio(&self, track: &str, from_ms: i32) -> Result<Box<dyn Read + Send>, String>;
     /// The picture of `track`, the cover of the album it is on: a PNG or a JPEG file's
-    /// bytes. A source need not have pictures.
+    /// bytes. `track` may also be the id of an album the source named as a group: the
+    /// picture is that album's cover. A source need not have pictures.
     ///
     /// # Errors
     /// Says why there is no picture: the source has none, as a rule.

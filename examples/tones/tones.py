@@ -19,7 +19,8 @@ for each track:
     tones.py ask <kind> <id> <page>    a page of what it has, a line each, tabs between parts
     tones.py audio <track> <ms>        the track's sound from there: 16-bit, two channels,
                                        44,100 a second, the low byte first
-    tones.py picture <track>           the cover of the track's album, a PNG file
+    tones.py picture <track>           the cover of the track's album, a PNG file;
+                                       also by an album's id
     tones.py account                   who is signed in: account<TAB>in<TAB>who, or
                                        account<TAB>out
     tones.py account in                signs the listener in, and ends when that is done
@@ -142,7 +143,8 @@ def ask(kind, group):
 
 def picture(track):
     """The cover of the track's album as a PNG file: a disc on a ground of the album's color."""
-    ground, disc = ((38, 70, 120), (240, 200, 90)) if track in TONES else ((120, 50, 70), (150, 220, 210))
+    own = track in TONES or track == "all"
+    ground, disc = ((38, 70, 120), (240, 200, 90)) if own else ((120, 50, 70), (150, 220, 210))
     size, rows = 96, bytearray()
     for y in range(size):
         rows.append(0)
@@ -302,7 +304,7 @@ def main(args):
         sys.exit("sign in first")
     elif args[:1] == ["ask"] and len(args) >= 3:
         ask(args[1], args[2])
-    elif args[:1] == ["picture"] and len(args) >= 2 and args[1] in EVERY:
+    elif args[:1] == ["picture"] and len(args) >= 2 and args[1] in (*EVERY, "all", "other"):
         picture(args[1])
     elif args[:1] == ["audio"] and len(args) >= 3 and args[1] in EVERY:
         audio(args[1], int(args[2]))

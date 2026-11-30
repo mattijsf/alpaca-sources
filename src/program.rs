@@ -14,7 +14,8 @@
 //! <program> audio <track> <milliseconds>
 //!                               the samples from there on, until the track is over
 //! <program> picture <track>     the cover of the track's album, a PNG or a JPEG file;
-//!                               nothing when there is none
+//!                               nothing when there is none. In place of a track, the
+//!                               id of an album the program named as a group: its cover
 //! <program> account             account<TAB>out, or account<TAB>in<TAB>who is signed in;
 //!                               nothing from a source with no accounts
 //! <program> account in          signs the listener in, and ends once that is done. While
