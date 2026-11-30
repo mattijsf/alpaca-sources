@@ -15,10 +15,7 @@ use alpaca_sources::{MusicSource, ProgramSource, Question};
 
 #[cfg(unix)]
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("alpaca-sources-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    alpaca_scratch::folder(name)
 }
 
 #[cfg(unix)]

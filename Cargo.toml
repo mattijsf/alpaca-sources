@@ -13,6 +13,7 @@ default = ["program"]
 program = []
 
 [dev-dependencies]
+alpaca-scratch = { workspace = true }
 # random inputs, shrunk to the smallest that fails
 proptest = "1"
 
