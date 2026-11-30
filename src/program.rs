@@ -24,7 +24,8 @@
 //! <program> account out         forgets who was signed in
 //! ```
 //!
-//! `kind` is `tracks` (every track, or with an id those of a group), `albums`, `artists`,
+//! `kind` is `tracks` (every track, or with an id those of a group), `albums` (with an
+//! id those of that artist), `artists` (those the listener keeps at the source),
 //! `playlists`, `search` (the id is what to look for), `track` (the one with that id) or
 //! `stamp` (a `stamp` line, the same while all the source has is as it was). A search
 //! answers tracks, and albums and artists as `group` lines that end in their kind; asked

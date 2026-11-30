@@ -177,7 +177,10 @@ fn a_program_is_a_source() {
     let second = source.ask(&Question::Tracks(String::new()), 1).unwrap();
     assert!(!second.more && second.tracks[0].id == "high");
     // nothing there is an empty page
-    assert_eq!(source.ask(&Question::Albums, 0).unwrap(), Answer::default());
+    assert_eq!(
+        source.ask(&Question::Albums(String::new()), 0).unwrap(),
+        Answer::default()
+    );
     // its stamp, and a track's picture as the program writes it; none is said so
     assert_eq!(source.ask(&Question::Stamp, 0).unwrap().stamp, "seven");
     assert_eq!(source.picture("low").unwrap(), b"a picture");

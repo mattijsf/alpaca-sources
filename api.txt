@@ -42,7 +42,7 @@ pub alpaca_sources::Kind::Unsaid
 impl alpaca_sources::Kind
 pub fn alpaca_sources::Kind::of(&str) -> alpaca_sources::Kind
 pub enum alpaca_sources::Question
-pub alpaca_sources::Question::Albums
+pub alpaca_sources::Question::Albums(alloc::string::String)
 pub alpaca_sources::Question::Artists
 pub alpaca_sources::Question::Playlists
 pub alpaca_sources::Question::Search(alloc::string::String)

@@ -33,6 +33,12 @@
 //! answer to a search has groups of several kinds, and there a group that names no kind
 //! is passed over. An album's detail is who it is by.
 //!
+//! The artists a source lists ([`Question::Artists`]) are those the listener keeps there,
+//! as a service has artists one follows: a Media Library shows them among the artists of
+//! the tracks, and asks for one's albums ([`Question::Albums`]) and for what it plays
+//! ([`Question::Tracks`]) by its id when it is picked. A source with nothing of the kind
+//! answers nothing.
+//!
 //! A track's sound is 16-bit samples, two channels, 44,100 a second, the low byte first.
 //! A track's picture, the cover of its album, is a PNG or a JPEG file as it is.
 //!
@@ -152,9 +158,10 @@ pub struct Group {
 pub enum Question {
     /// The tracks of the group with this id; every track with an empty one.
     Tracks(String),
-    /// The albums.
-    Albums,
-    /// The artists.
+    /// The albums of the artist with this id; the source's albums with an empty one.
+    Albums(String),
+    /// The artists the listener keeps at the source, whether or not a track of theirs
+    /// is among its tracks.
     Artists,
     /// The playlists.
     Playlists,
@@ -172,7 +179,7 @@ impl Question {
     pub fn words(&self) -> (&'static str, &str) {
         match self {
             Question::Tracks(id) => ("tracks", id),
-            Question::Albums => ("albums", ""),
+            Question::Albums(id) => ("albums", id),
             Question::Artists => ("artists", ""),
             Question::Playlists => ("playlists", ""),
             Question::Search(words) => ("search", words),

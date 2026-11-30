@@ -5,8 +5,11 @@
 It is laid out as a music service is: three tones are the listener's, and are what the
 Media Library files; six more can be played and are found by a search or through a
 playlist. A search also finds their album and who plays them, as groups whose tracks
-are asked for by the group's id. And as a service has, it has an account: until the
-listener signs in, in Alpaca's Preferences under Sources, it lists and plays nothing.
+are asked for by the group's id. The listener keeps two artists there, as one follows
+artists at a service: Tones, whose tones they have, and The Scale, of whom they have
+none; asked for an artist's albums by the artist's id, it lists them. And as a service
+has, it has an account: until the listener signs in, in Alpaca's Preferences under
+Sources, it lists and plays nothing.
 
 Copy this folder into the Sources folder beside Alpaca's settings and it shows in the main
 menu under Play and in the Media Library. Alpaca starts the program for each question and
@@ -98,8 +101,19 @@ def ask(kind, group):
             if found[0] == group:
                 for track in found[4]:
                     print(line(track))
-    elif kind == "albums":
+    elif kind == "albums" and group == "":
         print("\t".join(["group", "all", "Steady Tones", "Tones"]))
+    elif kind == "albums":
+        # an artist's, by the artist's id
+        by = [name for found, name, _, what, _ in GROUPS if found == group and what == "artist"]
+        for found, name, detail, what, _ in GROUPS:
+            if what == "album" and detail in by:
+                print("\t".join(["group", found, name, detail, what]))
+    elif kind == "artists":
+        # the artists the listener keeps here
+        for found, name, detail, what, _ in GROUPS:
+            if what == "artist":
+                print("\t".join(["group", found, name, detail, what]))
     elif kind == "playlists":
         for playlist, (name, tracks) in PLAYLISTS.items():
             print("\t".join(["group", playlist, name, f"{len(tracks)} tracks"]))
