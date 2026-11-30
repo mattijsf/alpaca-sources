@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tones: the smallest music source. Three tracks, each a steady tone of twenty seconds.
+"""Tones: a small music source. Every track is a steady tone of twenty seconds.
+
+It is laid out as a music service is: three tones are the listener's, and are what the
+Media Library files; six more can be played and are found by a search or through a
+playlist.
 
 Copy this folder into the Sources folder beside Alpaca's settings and it shows in the main
-menu under Play. Alpaca starts the program for each question and for each track:
+menu under Play and in the Media Library. Alpaca starts the program for each question and
+for each track:
 
     tones.py describe                  what it is
     tones.py ask <kind> <id> <page>    a page of what it has, a line each, tabs between parts
@@ -17,15 +22,31 @@ import sys
 
 RATE = 44100
 SECONDS = 20
+# what the listener has: an album of three
 TONES = {"a3": ("A below middle C", 220.0), "a4": ("Concert A", 440.0), "a5": ("A above", 880.0)}
+# what can be played besides: an album of the other notes of a scale
+SCALE = {
+    "c4": ("Middle C", 261.63),
+    "d4": ("D above middle C", 293.66),
+    "e4": ("E above middle C", 329.63),
+    "f4": ("F above middle C", 349.23),
+    "g4": ("G above middle C", 392.0),
+    "b4": ("B above middle C", 493.88),
+}
+EVERY = {**TONES, **SCALE}
+PLAYLISTS = {
+    "octaves": ("Octaves of A", ["a3", "a4", "a5"]),
+    "scale": ("A Scale of C", ["c4", "d4", "e4", "f4", "g4", "a4", "b4"]),
+}
 
 
 def line(track):
     """A track as Alpaca reads it: after its length come its number on the album, the disc,
     the year, the genre and who the album is by. A source leaves off what it does not know."""
-    title = TONES[track][0]
-    number = str(list(TONES).index(track) + 1)
-    parts = ["track", track, title, "Tones", "Steady Tones", str(SECONDS * 1000)]
+    title = EVERY[track][0]
+    album, tones = ("Steady Tones", TONES) if track in TONES else ("The Other Notes", SCALE)
+    number = str(list(tones).index(track) + 1)
+    parts = ["track", track, title, "Tones", album, str(SECONDS * 1000)]
     return "\t".join(parts + [number, "1", "2026", "Test Tones", "Tones"])
 
 
@@ -33,14 +54,26 @@ def ask(kind, group):
     if kind == "tracks" and group in ("", "all"):
         for track in TONES:
             print(line(track))
+    elif kind == "tracks" and group in PLAYLISTS:
+        for track in PLAYLISTS[group][1]:
+            print(line(track))
     elif kind == "albums":
         print("\t".join(["group", "all", "Steady Tones", "Tones"]))
-    elif kind == "track" and group in TONES:
+    elif kind == "playlists":
+        for playlist, (name, tracks) in PLAYLISTS.items():
+            print("\t".join(["group", playlist, name, f"{len(tracks)} tracks"]))
+    elif kind == "search":
+        # every word asked for has to be in the title, among all that can be played
+        words = group.lower().split()
+        for track, (title, _) in EVERY.items():
+            if words and all(word in title.lower() for word in words):
+                print(line(track))
+    elif kind == "track" and group in EVERY:
         print(line(group))
 
 
 def audio(track, from_ms):
-    hz = TONES[track][1]
+    hz = EVERY[track][1]
     out = sys.stdout.buffer
     first = from_ms * RATE // 1000
     for start in range(first, SECONDS * RATE, 4096):
@@ -57,7 +90,7 @@ def main(args):
         print("api\t1\nname\tTones")
     elif args[:1] == ["ask"] and len(args) >= 3:
         ask(args[1], args[2])
-    elif args[:1] == ["audio"] and len(args) >= 3 and args[1] in TONES:
+    elif args[:1] == ["audio"] and len(args) >= 3 and args[1] in EVERY:
         audio(args[1], int(args[2]))
     else:
         return 1
