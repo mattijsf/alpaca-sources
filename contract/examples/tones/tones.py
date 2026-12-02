@@ -28,6 +28,9 @@ for each track:
     tones.py settings                  what the listener can set: a line each
     tones.py set <id> <value>          sets it
 
+It files its tones under one genre (ask genres), and has no folders: asked for them, or for
+any kind of question it does not know, it answers "unknown".
+
 Asked for its stamp (ask stamp), it says a text that stays the same while the listener's
 tones are as they were: the Media Library then does not list them again at every start.
 
@@ -76,6 +79,8 @@ GROUPS = [
     ("tones", "Tones", "", "artist", TONES),
     ("the-scale", "The Scale", "", "artist", SCALE),
 ]
+# the one genre the listener's tones have: id, name
+GENRE = ("genre-test-tones", "Test Tones")
 PLAYLISTS = {
     "octaves": ("Octaves of A", ["a3", "a4", "a5"]),
     "scale": ("A Scale of C", ["c4", "d4", "e4", "f4", "g4", "a4", "b4"]),
@@ -97,6 +102,9 @@ def line(track):
 
 def ask(kind, group):
     if kind == "tracks" and group in ("", "all"):
+        for track in TONES:
+            print(line(track))
+    elif kind == "tracks" and group == GENRE[0]:
         for track in TONES:
             print(line(track))
     elif kind == "tracks" and group in PLAYLISTS:
@@ -139,6 +147,11 @@ def ask(kind, group):
     elif kind == "stamp":
         listed = "\n".join(line(track) for track in TONES)
         print(f"stamp\t{zlib.crc32(listed.encode()):08x}")
+    elif kind == "genres":
+        print("\t".join(["group", GENRE[0], GENRE[1], f"{len(TONES)} tracks"]))
+    else:
+        # folders, and any kind newer than this program
+        print("unknown")
 
 
 def picture(track):
@@ -288,7 +301,7 @@ def sign_in():
 
 def main(args):
     if args[:1] == ["describe"]:
-        print("api\t1\nname\tTones")
+        print("api\t1.1\nname\tTones")
     elif args == ["account"]:
         print(f"account\tin\t{who()}" if who() else "account\tout")
     elif args == ["account", "in"]:

@@ -2,12 +2,14 @@
 
 //! The desktop's transport: a source that is a program, started for each question and for
 //! each track. The listener puts it in a folder of the app's `Sources` folder, with a
-//! `source.txt` beside it that says what it is called and how it is run. The program answers
+//! `source.txt` beside it that says what it is called, how it is run and the version of the
+//! contract it answers to ([`crate::Version`]); without a version it is taken for 1.0, and
+//! a source of another major version is not offered at all. The program answers
 //! on its standard output in the lines the crate's top says, and writes a track's sound
 //! there.
 //!
 //! ```text
-//! <program> describe            api<TAB>1
+//! <program> describe            api<TAB>1.1
 //!                               name<TAB>What it is called
 //! <program> ask <kind> <id> <page>
 //!                               the answer's lines
@@ -31,8 +33,9 @@
 //!
 //! `kind` is `tracks` (every track, or with an id those of a group), `albums` (with an
 //! id those of that artist), `artists` (those the listener keeps at the source),
-//! `playlists`, `search` (the id is what to look for), `track` (the one with that id) or
-//! `stamp` (a `stamp` line, the same while all the source has is as it was). A search
+//! `playlists`, `search` (the id is what to look for), `track` (the one with that id),
+//! `stamp` (a `stamp` line, the same while all the source has is as it was), `folders` or
+//! `genres`. A kind the program does not know it answers with an `unknown` line. A search
 //! answers tracks, and albums and artists as `group` lines that end in their kind; asked
 //! for the tracks of such a group by its id, the source says what the album holds or what
 //! the artist plays.
@@ -57,7 +60,7 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::{Account, Answer, MusicSource, Question, Setting, Step};
+use crate::{Account, Answer, MusicSource, Question, Setting, Step, Version};
 
 /// The name in a program's environment of the folder that is the source's to keep things
 /// in.
@@ -78,21 +81,27 @@ pub struct ProgramSource {
 
 impl ProgramSource {
     /// The source in `folder`, whose `source.txt` says in lines of a word, a tab and the
-    /// rest what it is called (`name`) and how it is run (`run`, the program and what it is
+    /// rest what it is called (`name`), how it is run (`run`, the program and what it is
     /// given first, with tabs between; a program with no folder in its name is looked for
-    /// in `folder` first). `None` without the file or without a way to run it. Its id is the
-    /// folder's name.
+    /// in `folder` first) and the version of the contract it answers to (`api`, 1.0 when
+    /// left out). `None` without the file, without a way to run it, or for a version this
+    /// player does not ask ([`crate::Version::is_asked`]). Its id is the folder's name.
     pub fn open(folder: &Path) -> Option<ProgramSource> {
         let text = std::fs::read_to_string(folder.join("source.txt")).ok()?;
         let id = folder.file_name()?.to_string_lossy().into_owned();
         let (mut name, mut run) = (id.clone(), Vec::new());
+        let mut version = Some(Version { major: 1, minor: 0 });
         for line in text.lines() {
             let line = line.trim_end_matches('\r');
             match line.split_once('\t') {
                 Some(("name", rest)) if !rest.is_empty() => name = rest.to_string(),
                 Some(("run", rest)) => run = rest.split('\t').map(str::to_string).collect(),
+                Some(("api", rest)) => version = Version::read(rest),
                 _ => {}
             }
+        }
+        if !version.is_some_and(Version::is_asked) {
+            return None;
         }
         if run.first().is_none_or(String::is_empty) || id.contains('/') {
             return None;

@@ -208,6 +208,25 @@ fn a_program_is_a_source() {
     assert!(ProgramSource::open(&dir).is_none());
 }
 
+#[cfg(unix)]
+#[test]
+fn a_program_of_another_major_version_is_not_offered() {
+    let folder = scratch("versions");
+    let dir = program(&folder);
+    let said = |api: &str| {
+        let text = format!("name\tTest Tones\n{api}run\tsource.sh\n");
+        std::fs::write(dir.join("source.txt"), text).unwrap();
+        ProgramSource::open(&dir).is_some()
+    };
+    // none said is 1.0; a later minor version is asked as well
+    assert!(said(""));
+    assert!(said("api\t1\n"));
+    assert!(said("api\t1.7\n"));
+    assert!(!said("api\t2.0\n"));
+    assert!(!said("api\t0.9\n"));
+    assert!(!said("api\tnew\n"));
+}
+
 #[test]
 fn a_sources_lines_say_who_is_signed_in_and_how_to_sign_in() {
     assert_eq!(Account::read("account\tout\r\n"), Account::Out);
@@ -447,4 +466,41 @@ fn the_example_source_signs_the_listener_in_on_a_page_it_serves() {
     assert!(!kept.join("account.txt").exists());
     // signed out, what was set stays
     assert_eq!(spelled(&source)[0], pair("wave", "square"));
+}
+
+#[test]
+fn folders_genres_and_unknown_questions_are_read() {
+    use alpaca_sources::Question;
+
+    let answer = Answer::read(
+        "group\tf1\tMusic/Jazz\t12 tracks\tfolder\n\
+         group\tg1\tJazz\t40 tracks\tgenre\n",
+    );
+    let kinds: Vec<Kind> = answer.groups.iter().map(|g| g.kind).collect();
+    assert_eq!(kinds, [Kind::Folder, Kind::Genre]);
+    assert!(!answer.unknown);
+    assert_eq!(Answer::read("unknown\n"), Answer::unknown());
+    assert!(Answer::unknown().unknown);
+    assert_eq!(Question::Folders.words(), ("folders", ""));
+    assert_eq!(Question::Genres.words(), ("genres", ""));
+}
+
+#[test]
+fn a_version_is_read_and_compared_by_its_major_part() {
+    use alpaca_sources::{Version, VERSION};
+    assert_eq!(Version::read(" 1.2 "), Some(Version { major: 1, minor: 2 }));
+    assert_eq!(Version::read("1."), None);
+    assert_eq!(Version::read(""), None);
+    assert!(VERSION.is_asked());
+    assert!(Version {
+        major: VERSION.major,
+        minor: 99
+    }
+    .is_asked());
+    assert!(!Version {
+        major: VERSION.major + 1,
+        minor: 0
+    }
+    .is_asked());
+    assert_eq!(Version { major: 1, minor: 1 }.to_string(), "1.1");
 }

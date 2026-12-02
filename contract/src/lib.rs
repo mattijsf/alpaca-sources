@@ -21,6 +21,7 @@
 //! group<TAB>id<TAB>name<TAB>detail<TAB>kind
 //! stamp<TAB>text    (the answer to a question for the source's stamp)
 //! more              (when another page follows)
+//! unknown           (the source does not know the question)
 //! ```
 //!
 //! A `track` line may end after its title or after any later part: what is left off is not
@@ -28,10 +29,20 @@
 //! is by where that is not the track's artist, as on a compilation. A Media Library files a
 //! source's tracks by these parts, beside the listener's files.
 //!
-//! A `group` line may end after its name. Its kind is `album`, `artist` or `playlist`. A
-//! question for albums, artists or playlists says the kind of its groups already; the
-//! answer to a search has groups of several kinds, and there a group that names no kind
-//! is passed over. An album's detail is who it is by.
+//! A `group` line may end after its name. Its kind is `album`, `artist`, `playlist`,
+//! `folder` or `genre`. A question for albums, artists, playlists, folders or genres says
+//! the kind of its groups already; the answer to a search has groups of several kinds, and
+//! there a group that names no kind is passed over. An album's detail is who it is by.
+//!
+//! Folders ([`Question::Folders`]) and genres ([`Question::Genres`]) are for a source that
+//! files its tracks so: a folder's name is its path from the top, a genre's its name, and
+//! the detail of each how many tracks it holds. Asked for a folder's tracks by its id, a
+//! source says those in it and not those in folders below it.
+//!
+//! A question a source does not know, as one newer than the source, is answered with
+//! `unknown`: the player then leaves out what needs it. So a new kind of question does not
+//! change the contract's major [`Version`]; only a change an older source or player would
+//! read wrongly does.
 //!
 //! The artists a source lists ([`Question::Artists`]) are those the listener keeps there,
 //! as a service has artists one follows: a Media Library shows them among the artists of
@@ -90,8 +101,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-/// The version of the lines a program source answers in.
-pub const API: u32 = 1;
+/// The version of the contract this crate is: a source of the same major version is
+/// asked, of another not at all.
+pub const VERSION: Version = Version { major: 1, minor: 1 };
 /// The sample rate of a source's sound.
 pub const SAMPLE_RATE: u32 = 44_100;
 /// What a playlist entry of a source starts with, before the source's id, a slash and the
@@ -135,6 +147,10 @@ pub enum Kind {
     Artist,
     /// A playlist.
     Playlist,
+    /// A folder the source files tracks in.
+    Folder,
+    /// A genre.
+    Genre,
 }
 
 impl Kind {
@@ -144,6 +160,8 @@ impl Kind {
             "album" => Kind::Album,
             "artist" => Kind::Artist,
             "playlist" => Kind::Playlist,
+            "folder" => Kind::Folder,
+            "genre" => Kind::Genre,
             _ => Kind::Unsaid,
         }
     }
@@ -181,6 +199,10 @@ pub enum Question {
     /// The source's stamp: a text that stays the same while all the source has is as it
     /// was. A source with no such text answers nothing.
     Stamp,
+    /// The folders that hold tracks: their tracks are asked for by a folder's id.
+    Folders,
+    /// The genres the tracks have: their tracks are asked for by a genre's id.
+    Genres,
 }
 
 impl Question {
@@ -194,6 +216,8 @@ impl Question {
             Question::Search(words) => ("search", words),
             Question::Track(id) => ("track", id),
             Question::Stamp => ("stamp", ""),
+            Question::Folders => ("folders", ""),
+            Question::Genres => ("genres", ""),
         }
     }
 }
@@ -209,11 +233,21 @@ pub struct Answer {
     pub more: bool,
     /// The source's stamp, in the answer to [`Question::Stamp`]; empty when it has none.
     pub stamp: String,
+    /// Whether the source does not know the question: the player leaves out what needs it.
+    pub unknown: bool,
 }
 
 impl Answer {
-    /// The answer in the lines a program source wrote: a `track`, a `group`, a `stamp` or
-    /// `more` a line.
+    /// The answer of a source that does not know the question.
+    pub fn unknown() -> Answer {
+        Answer {
+            unknown: true,
+            ..Answer::default()
+        }
+    }
+
+    /// The answer in the lines a program source wrote: a `track`, a `group`, a `stamp`,
+    /// `more` or `unknown` a line.
     /// A line that is none of these is passed over.
     pub fn read(text: &str) -> Answer {
         let mut answer = Answer::default();
@@ -242,10 +276,53 @@ impl Answer {
                 }),
                 Some("stamp") => answer.stamp = part(1),
                 Some("more") => answer.more = true,
+                Some("unknown") => answer.unknown = true,
                 _ => {}
             }
         }
         answer
+    }
+}
+
+/// A version of the contract: the major part changes when an older source or player would
+/// read the new one wrongly, the minor part when something is added that it may leave out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Version {
+    /// Changes with what an older side would read wrongly.
+    pub major: u32,
+    /// Changes with what an older side may leave out.
+    pub minor: u32,
+}
+
+impl Version {
+    /// The version spelled `text`: a major part, and a dot and a minor part or not, as `1`
+    /// or `1.1`. `None` for anything else.
+    ///
+    /// ```
+    /// use alpaca_sources::Version;
+    ///
+    /// assert_eq!(Version::read("1.1"), Some(Version { major: 1, minor: 1 }));
+    /// assert_eq!(Version::read("2"), Some(Version { major: 2, minor: 0 }));
+    /// assert_eq!(Version::read("one"), None);
+    /// ```
+    pub fn read(text: &str) -> Option<Version> {
+        let (major, minor) = text.trim().split_once('.').unwrap_or((text.trim(), "0"));
+        Some(Version {
+            major: major.parse().ok()?,
+            minor: minor.parse().ok()?,
+        })
+    }
+
+    /// Whether a source of this version is asked by a player of [`VERSION`]: when their
+    /// major parts are the same.
+    pub fn is_asked(self) -> bool {
+        self.major == VERSION.major
+    }
+}
+
+impl std::fmt::Display for Version {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}", self.major, self.minor)
     }
 }
 

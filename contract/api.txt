@@ -55,6 +55,8 @@ pub fn alpaca_sources::account::Account::read(&str) -> alpaca_sources::account::
 pub enum alpaca_sources::Kind
 pub alpaca_sources::Kind::Album
 pub alpaca_sources::Kind::Artist
+pub alpaca_sources::Kind::Folder
+pub alpaca_sources::Kind::Genre
 pub alpaca_sources::Kind::Playlist
 pub alpaca_sources::Kind::Unsaid
 impl alpaca_sources::Kind
@@ -62,6 +64,8 @@ pub fn alpaca_sources::Kind::of(&str) -> alpaca_sources::Kind
 pub enum alpaca_sources::Question
 pub alpaca_sources::Question::Albums(alloc::string::String)
 pub alpaca_sources::Question::Artists
+pub alpaca_sources::Question::Folders
+pub alpaca_sources::Question::Genres
 pub alpaca_sources::Question::Playlists
 pub alpaca_sources::Question::Search(alloc::string::String)
 pub alpaca_sources::Question::Stamp
@@ -88,8 +92,10 @@ pub alpaca_sources::Answer::groups: alloc::vec::Vec<alpaca_sources::Group>
 pub alpaca_sources::Answer::more: bool
 pub alpaca_sources::Answer::stamp: alloc::string::String
 pub alpaca_sources::Answer::tracks: alloc::vec::Vec<alpaca_sources::Track>
+pub alpaca_sources::Answer::unknown: bool
 impl alpaca_sources::Answer
 pub fn alpaca_sources::Answer::read(&str) -> alpaca_sources::Answer
+pub fn alpaca_sources::Answer::unknown() -> alpaca_sources::Answer
 pub struct alpaca_sources::Group
 pub alpaca_sources::Group::detail: alloc::string::String
 pub alpaca_sources::Group::id: alloc::string::String
@@ -127,9 +133,17 @@ pub alpaca_sources::Track::length_ms: i32
 pub alpaca_sources::Track::number: i32
 pub alpaca_sources::Track::title: alloc::string::String
 pub alpaca_sources::Track::year: i32
-pub const alpaca_sources::API: u32
+pub struct alpaca_sources::Version
+pub alpaca_sources::Version::major: u32
+pub alpaca_sources::Version::minor: u32
+impl alpaca_sources::Version
+pub fn alpaca_sources::Version::is_asked(self) -> bool
+pub fn alpaca_sources::Version::read(&str) -> core::option::Option<alpaca_sources::Version>
+impl core::fmt::Display for alpaca_sources::Version
+pub fn alpaca_sources::Version::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const alpaca_sources::SAMPLE_RATE: u32
 pub const alpaca_sources::SCHEME: &str
+pub const alpaca_sources::VERSION: alpaca_sources::Version
 pub trait alpaca_sources::MusicSource: core::marker::Send + core::marker::Sync
 pub fn alpaca_sources::MusicSource::account(&self) -> alpaca_sources::account::Account
 pub fn alpaca_sources::MusicSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
