@@ -10,7 +10,8 @@ rust-version.workspace = true
 
 [features]
 default = ["program"]
-# the desktop's transport: a source that is a program, started for each question
+# the desktop's transports: a source that is a program, started for each question or
+# staying running as a plugin
 program = []
 
 [dev-dependencies]

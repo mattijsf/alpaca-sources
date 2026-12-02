@@ -4,7 +4,8 @@
 //! each track. The listener puts it in a folder of the app's `Sources` folder, with a
 //! `source.txt` beside it that says what it is called, how it is run and the version of the
 //! contract it answers to ([`crate::Version`]); without a version it is taken for 1.0, and
-//! a source of another major version is not offered at all. The program answers
+//! a source of another major version is not offered at all. With `kind<TAB>plugin` it is a
+//! program that stays running instead ([`crate::plugin`]). The program answers
 //! on its standard output in the lines the crate's top says, and writes a track's sound
 //! there.
 //!
@@ -77,6 +78,8 @@ pub struct ProgramSource {
     folder: PathBuf,
     /// The folder that is the source's to keep things in, when the player has one for it.
     kept: Option<PathBuf>,
+    /// Whether it is a program that stays running.
+    stays: bool,
 }
 
 impl ProgramSource {
@@ -91,12 +94,14 @@ impl ProgramSource {
         let id = folder.file_name()?.to_string_lossy().into_owned();
         let (mut name, mut run) = (id.clone(), Vec::new());
         let mut version = Some(Version { major: 1, minor: 0 });
+        let mut stays = false;
         for line in text.lines() {
             let line = line.trim_end_matches('\r');
             match line.split_once('\t') {
                 Some(("name", rest)) if !rest.is_empty() => name = rest.to_string(),
                 Some(("run", rest)) => run = rest.split('\t').map(str::to_string).collect(),
                 Some(("api", rest)) => version = Version::read(rest),
+                Some(("kind", rest)) => stays = rest == "plugin",
                 _ => {}
             }
         }
@@ -112,7 +117,14 @@ impl ProgramSource {
             run,
             folder: folder.to_path_buf(),
             kept: None,
+            stays,
         })
+    }
+
+    /// Whether `source.txt` says the program stays running (`kind<TAB>plugin`): it is then
+    /// asked as a [`crate::plugin::PluginSource`], not started for each question.
+    pub fn stays_running(&self) -> bool {
+        self.stays
     }
 
     /// The source with `folder` as the one that is its to keep things in: made before the
@@ -125,7 +137,7 @@ impl ProgramSource {
     }
 
     /// The program, ready to be given `words`.
-    fn command(&self, words: &[&str]) -> Command {
+    pub(crate) fn command(&self, words: &[&str]) -> Command {
         let first = &self.run[0];
         let own = self.folder.join(first);
         let mut command = if own.is_file() {
@@ -360,7 +372,7 @@ impl MusicSource for ProgramSource {
 /// The most a program is read for one question or one picture, in bytes.
 const LARGEST: u64 = 24 * 1024 * 1024;
 /// The most letters kept of why a program failed.
-const LONGEST_WHY: usize = 300;
+pub(crate) const LONGEST_WHY: usize = 300;
 /// How long a program that wrote all it had is given to end, and how often that is
 /// looked at.
 const ENDS_WITHIN: Duration = Duration::from_secs(2);
@@ -399,7 +411,8 @@ impl Read for Sound {
 }
 
 /// The program sources in the folders of `folder`, by their ids in order: the listener's
-/// `Sources` folder. With `kept`, each has the folder of its id in it to keep things in.
+/// `Sources` folder. With `kept`, each has the folder of its id in it to keep things in. A
+/// program that stays running is a [`crate::plugin::PluginSource`].
 pub fn find(folder: &Path, kept: Option<&Path>) -> Vec<Arc<dyn MusicSource>> {
     let mut found: Vec<ProgramSource> = std::fs::read_dir(folder)
         .map(|entries| {
@@ -416,6 +429,12 @@ pub fn find(folder: &Path, kept: Option<&Path>) -> Vec<Arc<dyn MusicSource>> {
             Some(kept) => source.keeping(&kept),
             None => source,
         })
-        .map(|source| Arc::new(source) as Arc<dyn MusicSource>)
+        .map(|source| {
+            if source.stays {
+                Arc::new(crate::plugin::PluginSource::from(source)) as Arc<dyn MusicSource>
+            } else {
+                Arc::new(source) as Arc<dyn MusicSource>
+            }
+        })
         .collect()
 }

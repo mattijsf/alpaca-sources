@@ -17,6 +17,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "alpaca-sources-plugin-tests"
+version = "0.1.0"
+dependencies = [
+ "alpaca-sources",
+ "alpaca-sources-conformance",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

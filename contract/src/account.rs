@@ -40,6 +40,16 @@ pub enum Account {
 }
 
 impl Account {
+    /// The account as a line, as [`Account::read`] reads it back; nothing for a source
+    /// with no accounts.
+    pub fn write(&self) -> String {
+        match self {
+            Account::None => String::new(),
+            Account::Out => crate::line(&["account", "out"]),
+            Account::In(who) => crate::line(&["account", "in", who]),
+        }
+    }
+
     /// What a source's lines say of its account: the last `account` line counts. Text
     /// with none is a source with no accounts.
     pub fn read(text: &str) -> Account {
@@ -68,6 +78,14 @@ pub enum Step {
 }
 
 impl Step {
+    /// The step as a line, as [`Step::read`] reads it back.
+    pub fn line(&self) -> String {
+        match self {
+            Step::Open(address) => crate::line(&["open", address]),
+            Step::Say(text) => crate::line(&["say", text]),
+        }
+    }
+
     /// The step a line says; `None` for any other line, and for a page that is not on
     /// the web ([`is_web`]).
     pub fn read(line: &str) -> Option<Step> {

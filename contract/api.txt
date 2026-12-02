@@ -6,17 +6,40 @@ pub alpaca_sources::account::Account::None
 pub alpaca_sources::account::Account::Out
 impl alpaca_sources::account::Account
 pub fn alpaca_sources::account::Account::read(&str) -> alpaca_sources::account::Account
+pub fn alpaca_sources::account::Account::write(&self) -> alloc::string::String
 pub enum alpaca_sources::account::Step
 pub alpaca_sources::account::Step::Open(alloc::string::String)
 pub alpaca_sources::account::Step::Say(alloc::string::String)
 impl alpaca_sources::account::Step
+pub fn alpaca_sources::account::Step::line(&self) -> alloc::string::String
 pub fn alpaca_sources::account::Step::read(&str) -> core::option::Option<alpaca_sources::account::Step>
 pub fn alpaca_sources::account::is_web(&str) -> bool
+pub mod alpaca_sources::plugin
+pub struct alpaca_sources::plugin::PluginSource
+impl alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::keeping(self, &std::path::Path) -> alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::open(&std::path::Path) -> core::option::Option<alpaca_sources::plugin::PluginSource>
+impl alpaca_sources::MusicSource for alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::account(&self) -> alpaca_sources::account::Account
+pub fn alpaca_sources::plugin::PluginSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::audio(&self, &str, i32) -> core::result::Result<alloc::boxed::Box<(dyn alloc::io::read::Read + core::marker::Send)>, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::id(&self) -> &str
+pub fn alpaca_sources::plugin::PluginSource::name(&self) -> &str
+pub fn alpaca_sources::plugin::PluginSource::picture(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::set(&self, &str, &str) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
+impl core::convert::From<alpaca_sources::program::ProgramSource> for alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::from(alpaca_sources::program::ProgramSource) -> alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::serve(alloc::rcs::arc::Arc<dyn alpaca_sources::MusicSource>) -> core::io::error::Result<()>
+pub fn alpaca_sources::plugin::serve_on(alloc::rcs::arc::Arc<dyn alpaca_sources::MusicSource>, impl alloc::io::read::Read, impl core::io::write::Write + core::marker::Send + 'static) -> core::io::error::Result<()>
 pub mod alpaca_sources::program
 pub struct alpaca_sources::program::ProgramSource
 impl alpaca_sources::program::ProgramSource
 pub fn alpaca_sources::program::ProgramSource::keeping(self, &std::path::Path) -> alpaca_sources::program::ProgramSource
 pub fn alpaca_sources::program::ProgramSource::open(&std::path::Path) -> core::option::Option<alpaca_sources::program::ProgramSource>
+pub fn alpaca_sources::program::ProgramSource::stays_running(&self) -> bool
 impl alpaca_sources::MusicSource for alpaca_sources::program::ProgramSource
 pub fn alpaca_sources::program::ProgramSource::account(&self) -> alpaca_sources::account::Account
 pub fn alpaca_sources::program::ProgramSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
@@ -28,6 +51,8 @@ pub fn alpaca_sources::program::ProgramSource::set(&self, &str, &str) -> core::r
 pub fn alpaca_sources::program::ProgramSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
+impl core::convert::From<alpaca_sources::program::ProgramSource> for alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::from(alpaca_sources::program::ProgramSource) -> alpaca_sources::plugin::PluginSource
 pub const alpaca_sources::program::DATA: &str
 pub fn alpaca_sources::program::find(&std::path::Path, core::option::Option<&std::path::Path>) -> alloc::vec::Vec<alloc::rcs::arc::Arc<dyn alpaca_sources::MusicSource>>
 pub mod alpaca_sources::settings
@@ -45,13 +70,45 @@ pub alpaca_sources::settings::Setting::id: alloc::string::String
 pub alpaca_sources::settings::Setting::label: alloc::string::String
 pub alpaca_sources::settings::Setting::value: alpaca_sources::settings::Value
 impl alpaca_sources::settings::Setting
+pub fn alpaca_sources::settings::Setting::line(&self) -> alloc::string::String
 pub fn alpaca_sources::settings::Setting::read(&str) -> alloc::vec::Vec<alpaca_sources::settings::Setting>
+pub mod alpaca_sources::wire
+pub enum alpaca_sources::wire::Reply
+pub alpaca_sources::wire::Reply::Done(alloc::vec::Vec<u8>)
+pub alpaca_sources::wire::Reply::Failed(alloc::string::String)
+pub alpaca_sources::wire::Reply::Step(alpaca_sources::account::Step)
+impl alpaca_sources::wire::Reply
+pub fn alpaca_sources::wire::Reply::from(u8, alloc::vec::Vec<u8>) -> core::option::Option<alpaca_sources::wire::Reply>
+pub fn alpaca_sources::wire::Reply::payload(&self) -> alloc::vec::Vec<u8>
+pub fn alpaca_sources::wire::Reply::verb(&self) -> u8
+pub enum alpaca_sources::wire::Request
+pub alpaca_sources::wire::Request::Account
+pub alpaca_sources::wire::Request::Ask(alpaca_sources::Question, u32)
+pub alpaca_sources::wire::Request::Close(u32)
+pub alpaca_sources::wire::Request::Describe
+pub alpaca_sources::wire::Request::Open(alloc::string::String, i32)
+pub alpaca_sources::wire::Request::Picture(alloc::string::String)
+pub alpaca_sources::wire::Request::Read(u32, u32)
+pub alpaca_sources::wire::Request::Set(alloc::string::String, alloc::string::String)
+pub alpaca_sources::wire::Request::Settings
+pub alpaca_sources::wire::Request::SignIn
+pub alpaca_sources::wire::Request::SignOut
+pub alpaca_sources::wire::Request::Stop(u32)
+impl alpaca_sources::wire::Request
+pub fn alpaca_sources::wire::Request::from(u8, &[u8]) -> core::option::Option<alpaca_sources::wire::Request>
+pub fn alpaca_sources::wire::Request::payload(&self) -> alloc::vec::Vec<u8>
+pub fn alpaca_sources::wire::Request::unknown_kind(u8, &[u8]) -> bool
+pub fn alpaca_sources::wire::Request::verb(&self) -> u8
+pub const alpaca_sources::wire::LARGEST: usize
+pub fn alpaca_sources::wire::read(&mut impl alloc::io::read::Read) -> core::io::error::Result<core::option::Option<(u32, u8, alloc::vec::Vec<u8>)>>
+pub fn alpaca_sources::wire::write(&mut impl core::io::write::Write, u32, u8, &[u8]) -> core::io::error::Result<()>
 pub enum alpaca_sources::Account
 pub alpaca_sources::Account::In(alloc::string::String)
 pub alpaca_sources::Account::None
 pub alpaca_sources::Account::Out
 impl alpaca_sources::account::Account
 pub fn alpaca_sources::account::Account::read(&str) -> alpaca_sources::account::Account
+pub fn alpaca_sources::account::Account::write(&self) -> alloc::string::String
 pub enum alpaca_sources::Kind
 pub alpaca_sources::Kind::Album
 pub alpaca_sources::Kind::Artist
@@ -61,6 +118,7 @@ pub alpaca_sources::Kind::Playlist
 pub alpaca_sources::Kind::Unsaid
 impl alpaca_sources::Kind
 pub fn alpaca_sources::Kind::of(&str) -> alpaca_sources::Kind
+pub fn alpaca_sources::Kind::word(self) -> &'static str
 pub enum alpaca_sources::Question
 pub alpaca_sources::Question::Albums(alloc::string::String)
 pub alpaca_sources::Question::Artists
@@ -72,11 +130,13 @@ pub alpaca_sources::Question::Stamp
 pub alpaca_sources::Question::Track(alloc::string::String)
 pub alpaca_sources::Question::Tracks(alloc::string::String)
 impl alpaca_sources::Question
+pub fn alpaca_sources::Question::from_words(&str, &str) -> core::option::Option<alpaca_sources::Question>
 pub fn alpaca_sources::Question::words(&self) -> (&'static str, &str)
 pub enum alpaca_sources::Step
 pub alpaca_sources::Step::Open(alloc::string::String)
 pub alpaca_sources::Step::Say(alloc::string::String)
 impl alpaca_sources::account::Step
+pub fn alpaca_sources::account::Step::line(&self) -> alloc::string::String
 pub fn alpaca_sources::account::Step::read(&str) -> core::option::Option<alpaca_sources::account::Step>
 pub enum alpaca_sources::Value
 pub alpaca_sources::Value::Choice
@@ -96,15 +156,36 @@ pub alpaca_sources::Answer::unknown: bool
 impl alpaca_sources::Answer
 pub fn alpaca_sources::Answer::read(&str) -> alpaca_sources::Answer
 pub fn alpaca_sources::Answer::unknown() -> alpaca_sources::Answer
+pub fn alpaca_sources::Answer::write(&self) -> alloc::string::String
 pub struct alpaca_sources::Group
 pub alpaca_sources::Group::detail: alloc::string::String
 pub alpaca_sources::Group::id: alloc::string::String
 pub alpaca_sources::Group::kind: alpaca_sources::Kind
 pub alpaca_sources::Group::name: alloc::string::String
+impl alpaca_sources::Group
+pub fn alpaca_sources::Group::line(&self) -> alloc::string::String
+pub struct alpaca_sources::PluginSource
+impl alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::keeping(self, &std::path::Path) -> alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::open(&std::path::Path) -> core::option::Option<alpaca_sources::plugin::PluginSource>
+impl alpaca_sources::MusicSource for alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::account(&self) -> alpaca_sources::account::Account
+pub fn alpaca_sources::plugin::PluginSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::audio(&self, &str, i32) -> core::result::Result<alloc::boxed::Box<(dyn alloc::io::read::Read + core::marker::Send)>, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::id(&self) -> &str
+pub fn alpaca_sources::plugin::PluginSource::name(&self) -> &str
+pub fn alpaca_sources::plugin::PluginSource::picture(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::set(&self, &str, &str) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
+impl core::convert::From<alpaca_sources::program::ProgramSource> for alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::from(alpaca_sources::program::ProgramSource) -> alpaca_sources::plugin::PluginSource
 pub struct alpaca_sources::ProgramSource
 impl alpaca_sources::program::ProgramSource
 pub fn alpaca_sources::program::ProgramSource::keeping(self, &std::path::Path) -> alpaca_sources::program::ProgramSource
 pub fn alpaca_sources::program::ProgramSource::open(&std::path::Path) -> core::option::Option<alpaca_sources::program::ProgramSource>
+pub fn alpaca_sources::program::ProgramSource::stays_running(&self) -> bool
 impl alpaca_sources::MusicSource for alpaca_sources::program::ProgramSource
 pub fn alpaca_sources::program::ProgramSource::account(&self) -> alpaca_sources::account::Account
 pub fn alpaca_sources::program::ProgramSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
@@ -116,11 +197,14 @@ pub fn alpaca_sources::program::ProgramSource::set(&self, &str, &str) -> core::r
 pub fn alpaca_sources::program::ProgramSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
 pub fn alpaca_sources::program::ProgramSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
+impl core::convert::From<alpaca_sources::program::ProgramSource> for alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::from(alpaca_sources::program::ProgramSource) -> alpaca_sources::plugin::PluginSource
 pub struct alpaca_sources::Setting
 pub alpaca_sources::Setting::id: alloc::string::String
 pub alpaca_sources::Setting::label: alloc::string::String
 pub alpaca_sources::Setting::value: alpaca_sources::settings::Value
 impl alpaca_sources::settings::Setting
+pub fn alpaca_sources::settings::Setting::line(&self) -> alloc::string::String
 pub fn alpaca_sources::settings::Setting::read(&str) -> alloc::vec::Vec<alpaca_sources::settings::Setting>
 pub struct alpaca_sources::Track
 pub alpaca_sources::Track::album: alloc::string::String
@@ -133,6 +217,8 @@ pub alpaca_sources::Track::length_ms: i32
 pub alpaca_sources::Track::number: i32
 pub alpaca_sources::Track::title: alloc::string::String
 pub alpaca_sources::Track::year: i32
+impl alpaca_sources::Track
+pub fn alpaca_sources::Track::line(&self) -> alloc::string::String
 pub struct alpaca_sources::Version
 pub alpaca_sources::Version::major: u32
 pub alpaca_sources::Version::minor: u32
@@ -155,6 +241,17 @@ pub fn alpaca_sources::MusicSource::set(&self, &str, &str) -> core::result::Resu
 pub fn alpaca_sources::MusicSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
 pub fn alpaca_sources::MusicSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
 pub fn alpaca_sources::MusicSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
+impl alpaca_sources::MusicSource for alpaca_sources::plugin::PluginSource
+pub fn alpaca_sources::plugin::PluginSource::account(&self) -> alpaca_sources::account::Account
+pub fn alpaca_sources::plugin::PluginSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::audio(&self, &str, i32) -> core::result::Result<alloc::boxed::Box<(dyn alloc::io::read::Read + core::marker::Send)>, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::id(&self) -> &str
+pub fn alpaca_sources::plugin::PluginSource::name(&self) -> &str
+pub fn alpaca_sources::plugin::PluginSource::picture(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::set(&self, &str, &str) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::settings(&self) -> core::result::Result<alloc::vec::Vec<alpaca_sources::settings::Setting>, alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::sign_in(&self, &core::sync::atomic::AtomicBool, &mut dyn core::ops::function::FnMut(alpaca_sources::account::Step)) -> core::result::Result<(), alloc::string::String>
+pub fn alpaca_sources::plugin::PluginSource::sign_out(&self) -> core::result::Result<(), alloc::string::String>
 impl alpaca_sources::MusicSource for alpaca_sources::program::ProgramSource
 pub fn alpaca_sources::program::ProgramSource::account(&self) -> alpaca_sources::account::Account
 pub fn alpaca_sources::program::ProgramSource::ask(&self, &alpaca_sources::Question, u32) -> core::result::Result<alpaca_sources::Answer, alloc::string::String>

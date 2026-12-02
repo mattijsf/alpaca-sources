@@ -1,0 +1,22 @@
+[package]
+name = "alpaca-sources-plugin-tests"
+description = "A plugin made for tests, and the tests that ask it as the player does"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "test-plugin"
+path = "src/bin/test-plugin.rs"
+
+[dependencies]
+alpaca-sources = { workspace = true, features = ["program"] }
+
+[dev-dependencies]
+alpaca-sources-conformance = { path = "../conformance" }
+
+[lints]
+workspace = true

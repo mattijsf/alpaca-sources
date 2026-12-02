@@ -87,6 +87,31 @@ impl Value {
 }
 
 impl Setting {
+    /// The setting as a `setting` line, as [`Setting::read`] reads it back.
+    pub fn line(&self) -> String {
+        let (kind, value) = match &self.value {
+            Value::Toggle(on) => ("toggle", u8::from(*on).to_string()),
+            Value::Choice { value, .. } => ("choice", value.clone()),
+            Value::Text(text) => ("text", text.clone()),
+        };
+        let mut parts = vec![
+            "setting".to_string(),
+            self.id.clone(),
+            self.label.clone(),
+            kind.to_string(),
+            value,
+        ];
+        if let Value::Choice { options, .. } = &self.value {
+            parts.extend(
+                options
+                    .iter()
+                    .map(|(value, name)| format!("{value}={name}")),
+            );
+        }
+        let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+        crate::line(&parts)
+    }
+
     /// The settings a source's lines say, in their order. A line that is no `setting`
     /// line is passed over, and so is one with no id, of a kind not known, or a choice
     /// with no options. An id said twice counts the first time.

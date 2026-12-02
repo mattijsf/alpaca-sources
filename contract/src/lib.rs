@@ -11,8 +11,9 @@
 //! player needs of a source ([`MusicSource`]). How a source is reached is a transport, and
 //! each system has its own; a source is never part of the app, it is registered with it.
 //!
-//! With the feature `program`, which is on unless switched off, [`program`] is the desktop's
-//! transport: a source that is a program, started for each question and each track.
+//! With the feature `program`, which is on unless switched off, the desktop has two
+//! transports: [`plugin`], a source that is a program that stays running and is asked in
+//! [`wire`] frames, and [`program`], a program started for each question and each track.
 //!
 //! An answer is lines of text, the parts with tabs between:
 //!
@@ -90,9 +91,14 @@
 
 pub mod account;
 #[cfg(feature = "program")]
+pub mod plugin;
+#[cfg(feature = "program")]
 pub mod program;
 pub mod settings;
+pub mod wire;
 pub use account::{is_web, Account, Step};
+#[cfg(feature = "program")]
+pub use plugin::PluginSource;
 #[cfg(feature = "program")]
 pub use program::{find, ProgramSource};
 pub use settings::{Setting, Value};
@@ -154,6 +160,18 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// The word a `group` line names the kind with; empty for [`Kind::Unsaid`].
+    pub fn word(self) -> &'static str {
+        match self {
+            Kind::Unsaid => "",
+            Kind::Album => "album",
+            Kind::Artist => "artist",
+            Kind::Playlist => "playlist",
+            Kind::Folder => "folder",
+            Kind::Genre => "genre",
+        }
+    }
+
     /// The kind a `group` line names with `word`; [`Kind::Unsaid`] for any other word.
     pub fn of(word: &str) -> Kind {
         match word {
@@ -164,6 +182,32 @@ impl Kind {
             "genre" => Kind::Genre,
             _ => Kind::Unsaid,
         }
+    }
+}
+
+impl Track {
+    /// The track as a `track` line, ending in a line break; what is not known is left off
+    /// its end.
+    pub fn line(&self) -> String {
+        let number = |n: i32| if n == 0 { String::new() } else { n.to_string() };
+        let mut parts = vec![
+            "track".to_string(),
+            self.id.clone(),
+            self.title.clone(),
+            self.artist.clone(),
+            self.album.clone(),
+            number(self.length_ms),
+            number(self.number),
+            number(self.disc),
+            number(self.year),
+            self.genre.clone(),
+            self.album_artist.clone(),
+        ];
+        while parts.len() > 3 && parts.last().is_some_and(String::is_empty) {
+            parts.pop();
+        }
+        let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+        line(&parts)
     }
 }
 
@@ -178,6 +222,41 @@ pub struct Group {
     pub detail: String,
     /// What it is, where the source said so.
     pub kind: Kind,
+}
+
+impl Group {
+    /// The group as a `group` line, ending in a line break.
+    pub fn line(&self) -> String {
+        let parts = [
+            "group",
+            &self.id,
+            &self.name,
+            &self.detail,
+            self.kind.word(),
+        ];
+        let end = if self.kind == Kind::Unsaid { 4 } else { 5 };
+        line(&parts[..end])
+    }
+}
+
+/// `parts` with tabs between and a line break after: a tab or a line break in a part is a
+/// space, so that the line reads back as written.
+pub(crate) fn line(parts: &[&str]) -> String {
+    let mut text = String::new();
+    for (i, part) in parts.iter().enumerate() {
+        if i > 0 {
+            text.push('\t');
+        }
+        text.extend(part.chars().map(|c| {
+            if matches!(c, '\t' | '\n' | '\r') {
+                ' '
+            } else {
+                c
+            }
+        }));
+    }
+    text.push('\n');
+    text
 }
 
 /// What a source is asked.
@@ -206,6 +285,24 @@ pub enum Question {
 }
 
 impl Question {
+    /// The question spelled with `kind` and `id`, as [`Question::words`] spells it; `None`
+    /// for a kind not known.
+    pub fn from_words(kind: &str, id: &str) -> Option<Question> {
+        let id = id.to_string();
+        Some(match kind {
+            "tracks" => Question::Tracks(id),
+            "albums" => Question::Albums(id),
+            "artists" => Question::Artists,
+            "playlists" => Question::Playlists,
+            "search" => Question::Search(id),
+            "track" => Question::Track(id),
+            "stamp" => Question::Stamp,
+            "folders" => Question::Folders,
+            "genres" => Question::Genres,
+            _ => return None,
+        })
+    }
+
     /// The kind and the id the question is spelled with, the same for every transport.
     pub fn words(&self) -> (&'static str, &str) {
         match self {
@@ -244,6 +341,40 @@ impl Answer {
             unknown: true,
             ..Answer::default()
         }
+    }
+
+    /// The answer as lines, as [`Answer::read`] reads them back.
+    ///
+    /// ```
+    /// use alpaca_sources::{Answer, Track};
+    ///
+    /// let answer = Answer {
+    ///     tracks: vec![Track { id: "t1".into(), title: "A\tSong".into(), ..Track::default() }],
+    ///     more: true,
+    ///     ..Answer::default()
+    /// };
+    /// let read = Answer::read(&answer.write());
+    /// assert_eq!(read.tracks[0].title, "A Song");
+    /// assert!(read.more);
+    /// ```
+    pub fn write(&self) -> String {
+        let mut text = String::new();
+        if self.unknown {
+            text.push_str("unknown\n");
+        }
+        for track in &self.tracks {
+            text.push_str(&track.line());
+        }
+        for group in &self.groups {
+            text.push_str(&group.line());
+        }
+        if !self.stamp.is_empty() {
+            text.push_str(&line(&["stamp", &self.stamp]));
+        }
+        if self.more {
+            text.push_str("more\n");
+        }
+        text
     }
 
     /// The answer in the lines a program source wrote: a `track`, a `group`, a `stamp`,
