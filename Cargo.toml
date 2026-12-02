@@ -1,21 +1,44 @@
-[package]
-name = "alpaca-sources"
-description = "What a music source is to Alpaca: the questions, the answers and a track's sound, and the desktop's sources that are programs"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-publish.workspace = true
-rust-version.workspace = true
+# Music sources for Alpaca: the contract every source answers to, and the checks every
+# source passes. README.md says what each crate is for.
+[workspace]
+resolver = "2"
+members = ["contract"]
 
-[features]
-default = ["program"]
-# the desktop's transport: a source that is a program, started for each question
-program = []
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/mattijsf/alpaca-sources"
+publish = false
+rust-version = "1.89"
 
-[dev-dependencies]
-alpaca-scratch = { workspace = true }
-# random inputs, shrunk to the smallest that fails
-proptest = "1"
+[workspace.lints.rust]
+# `pub` says another crate may use it; what is not reachable from outside says `pub(crate)`
+unreachable_pub = "warn"
 
-[lints]
-workspace = true
+# clippy's pedantic set, as in the player; clippy.toml has the thresholds
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_sign_loss = "allow"
+cast_precision_loss = "allow"
+cast_lossless = "allow"
+must_use_candidate = "allow"
+module_name_repetitions = "allow"
+similar_names = "allow"
+unreadable_literal = "allow"
+map_unwrap_or = "allow"
+redundant_closure_for_method_calls = "allow"
+format_push_string = "allow"
+match_same_arms = "allow"
+# samples are walked a frame of two at a time; a slice of pairs reads no better
+chunks_exact_to_as_chunks = "allow"
+assert_is_empty = "allow"
+# what is left in by mistake
+dbg_macro = "warn"
+todo = "warn"
+# a crate does not print on its own
+print_stdout = "warn"
+excessive_nesting = "warn"
+cognitive_complexity = "warn"

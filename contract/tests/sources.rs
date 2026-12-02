@@ -13,9 +13,18 @@ use alpaca_sources::{address, is_web, parts, Account, Answer, Group, Kind, Step,
 #[cfg(unix)]
 use alpaca_sources::{MusicSource, ProgramSource, Question};
 
+/// The folder `name` of the test that asks, empty: the same folder at every run, so the
+/// tests leave one behind for each use and not one for each run.
 #[cfg(unix)]
 fn scratch(name: &str) -> PathBuf {
-    alpaca_scratch::folder(name)
+    let thread = std::thread::current();
+    let test = thread.name().unwrap_or("unnamed").replace("::", "-");
+    let folder = std::env::temp_dir()
+        .join("alpaca-sources-tests")
+        .join(format!("{test}-{name}"));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder for the test to write in");
+    folder
 }
 
 #[cfg(unix)]
