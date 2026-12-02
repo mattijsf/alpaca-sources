@@ -26,6 +26,7 @@
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
+use std::panic::AssertUnwindSafe;
 use std::process::{Child, ChildStdin, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -110,7 +111,13 @@ pub fn serve_on(
             }
             request => {
                 let on = Arc::clone(&server);
-                let answer = move || on.handle(number, request);
+                let answer = move || {
+                    // a request that panics is answered all the same, not left waiting
+                    let handled = AssertUnwindSafe(|| on.handle(number, request));
+                    if std::panic::catch_unwind(handled).is_err() {
+                        on.answer(number, &Reply::Failed("the plugin broke".into()));
+                    }
+                };
                 let spawned = std::thread::Builder::new()
                     .name("plugin request".into())
                     .spawn(answer);

@@ -25,6 +25,8 @@ run	the-program	any	arguments
 
 With `kind plugin` the program is a plugin: Alpaca starts it the first time it is asked anything and keeps it running, asking in frames over its standard input and output. A plugin written in Rust hands its `MusicSource` to `alpaca_sources::plugin::serve` in its `main`; `contract/src/wire.rs` describes the frames for any other language. A question to a plugin costs tens of microseconds; starting a program costs milliseconds before it does anything.
 
+The program in `run` is looked for in the source's folder first, also with `.exe` after it on Windows, so the same `source.txt` serves every system.
+
 Without `kind plugin` the program is started for each question, as `contract/src/program.rs` describes, and `contract/examples/tones` is such a source in one Python file.
 
 ## Using it

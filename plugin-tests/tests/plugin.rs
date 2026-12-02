@@ -97,6 +97,18 @@ fn an_answer_too_large_for_a_frame_fails_and_the_plugin_goes_on() {
 }
 
 #[test]
+fn a_request_that_panics_fails_and_the_plugin_goes_on() {
+    let dir = folder("plugin", &[]);
+    let source = plugin(&dir);
+    let first = pid(&source);
+    let why = source
+        .ask(&Question::Search("panic".into()), 0)
+        .unwrap_err();
+    assert!(why.contains("broke"), "{why}");
+    assert_eq!(pid(&source), first);
+}
+
+#[test]
 fn a_tracks_sound_is_read_whole_and_from_a_point() {
     let dir = folder("plugin", &[]);
     let source = plugin(&dir);

@@ -8,6 +8,7 @@
 //! - `slow`: answers after two seconds.
 //! - `pid`: answers a group named by the program's process id.
 //! - `huge`: answers more than a frame may hold.
+//! - `panic`: panics while answering.
 //!
 //! `--api <version>` makes it say another version of the contract.
 
@@ -134,6 +135,7 @@ impl MusicSource for Tones {
                     };
                     answer(vec![huge], Vec::new())
                 }
+                "panic" => panic!("asked to panic"),
                 "pid" => {
                     let pid = std::process::id().to_string();
                     answer(Vec::new(), vec![group(&pid, &pid, Kind::Album)])

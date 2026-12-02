@@ -136,14 +136,17 @@ impl ProgramSource {
         self
     }
 
-    /// The program, ready to be given `words`.
+    /// The program, ready to be given `words`. The first word of `run` is a file in the
+    /// source's folder where there is one, also with the system's suffix for programs
+    /// (`.exe` on Windows), so one `source.txt` serves every system. On Windows it is
+    /// started with no console window.
     pub(crate) fn command(&self, words: &[&str]) -> Command {
         let first = &self.run[0];
-        let own = self.folder.join(first);
-        let mut command = if own.is_file() {
-            Command::new(own)
-        } else {
-            Command::new(first)
+        let suffixed = format!("{first}{}", std::env::consts::EXE_SUFFIX);
+        let own = [first, &suffixed].map(|name| self.folder.join(name));
+        let mut command = match own.into_iter().find(|own| own.is_file()) {
+            Some(own) => Command::new(own),
+            None => Command::new(first),
         };
         command
             .args(&self.run[1..])
@@ -155,6 +158,14 @@ impl ProgramSource {
         if let Some(kept) = &self.kept {
             make(kept);
             command.env(DATA, kept);
+        }
+        // a console program started by a windowed player opens a console window of its
+        // own on Windows, unless it is told not to
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
         }
         command
     }
