@@ -10,8 +10,16 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 cargo fmt --all -- --check
 cargo clippy --workspace --release --all-targets -- -D warnings
-# the contract without the desktop's transport builds for every system
+# the contract without the desktop's transport builds for every system: here, and for the
+# browser and Android where their targets are installed
 cargo clippy -p alpaca-sources --release --no-default-features -- -D warnings
+for target in wasm32-unknown-unknown aarch64-linux-android; do
+    if rustup target list --installed | grep -qx "$target"; then
+        cargo build -p alpaca-sources --release --no-default-features --target "$target" --quiet
+    else
+        echo "gate: the $target target is not installed, so not built for it"
+    fi
+done
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet
 cargo test --workspace --release
 
