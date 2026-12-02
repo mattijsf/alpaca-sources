@@ -1,0 +1,18 @@
+[package]
+name = "alpaca-sources-conformance"
+description = "The checks every music source for Alpaca passes, run from its own tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+alpaca-sources = { workspace = true }
+
+[dev-dependencies]
+alpaca-sources = { workspace = true, features = ["program"] }
+
+[lints]
+workspace = true

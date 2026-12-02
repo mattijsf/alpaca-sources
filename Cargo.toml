@@ -2,7 +2,7 @@
 # source passes. README.md says what each crate is for.
 [workspace]
 resolver = "2"
-members = ["contract"]
+members = ["contract", "conformance"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,9 @@ license = "GPL-3.0-or-later"
 repository = "https://github.com/mattijsf/alpaca-sources"
 publish = false
 rust-version = "1.89"
+
+[workspace.dependencies]
+alpaca-sources = { path = "contract", default-features = false }
 
 [workspace.lints.rust]
 # `pub` says another crate may use it; what is not reachable from outside says `pub(crate)`
@@ -26,6 +29,7 @@ cast_precision_loss = "allow"
 cast_lossless = "allow"
 must_use_candidate = "allow"
 module_name_repetitions = "allow"
+struct_excessive_bools = "allow"
 similar_names = "allow"
 unreadable_literal = "allow"
 map_unwrap_or = "allow"
