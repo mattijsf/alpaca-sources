@@ -12,6 +12,7 @@ A source lists what it has, a page at a time, and hands over a track's sound. Th
 | `alpaca-sources-conformance` | `conformance/` | The checks every source passes, run from its own tests: lists end, ids are asked back, the stamp is stable, sound starts where asked, a signed-out source lists nothing. |
 | `alpaca-sources-plugin-tests` | `plugin-tests/` | A plugin made for tests, asked as the player asks it. Not for use elsewhere. |
 | `alpaca-source-subsonic` | `subsonic/` | Subsonic and OpenSubsonic music source using token authentication and HTTP stream addresses. |
+| `alpaca-source-jellyfin` | `jellyfin/` | Jellyfin music source using `MediaBrowser` token authentication and HTTP stream addresses. |
 | `alpaca-sources-builtin` | `builtin/` | Feature-gated catalog of sources built into Alpaca so player code stays party-agnostic. |
 
 ## A source on the desktop
