@@ -2,7 +2,7 @@
 # source passes. README.md says what each crate is for.
 [workspace]
 resolver = "2"
-members = ["contract", "conformance", "plugin-tests", "subsonic", "jellyfin", "builtin"]
+members = ["contract", "conformance", "plugin-tests", "subsonic", "jellyfin", "plex", "builtin"]
 
 [workspace.package]
 version = "0.1.0"

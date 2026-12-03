@@ -13,6 +13,7 @@ A source lists what it has, a page at a time, and hands over a track's sound. Th
 | `alpaca-sources-plugin-tests` | `plugin-tests/` | A plugin made for tests, asked as the player asks it. Not for use elsewhere. |
 | `alpaca-source-subsonic` | `subsonic/` | Subsonic and OpenSubsonic music source using token authentication and HTTP stream addresses. |
 | `alpaca-source-jellyfin` | `jellyfin/` | Jellyfin music source using `MediaBrowser` token authentication and HTTP stream addresses. |
+| `alpaca-source-plex` | `plex/` | Plex music source using plex.tv PIN linking, server discovery, and HTTP stream addresses. |
 | `alpaca-sources-builtin` | `builtin/` | Feature-gated catalog of sources built into Alpaca so player code stays party-agnostic. |
 
 ## A source on the desktop
