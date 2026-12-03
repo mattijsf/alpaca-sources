@@ -11,6 +11,8 @@ A source lists what it has, a page at a time, and hands over a track's sound. Th
 | `alpaca-sources` | `contract/` | The contract: the questions (`Question`), the answers (`Answer`, `Track`, `Group`), accounts, settings, what the player needs of a source (`MusicSource`), and the frames a source that stays running is asked in (`wire`). With the `program` feature, the desktop's transports: a plugin (`plugin`) and a program started for each question (`program`). |
 | `alpaca-sources-conformance` | `conformance/` | The checks every source passes, run from its own tests: lists end, ids are asked back, the stamp is stable, sound starts where asked, a signed-out source lists nothing. |
 | `alpaca-sources-plugin-tests` | `plugin-tests/` | A plugin made for tests, asked as the player asks it. Not for use elsewhere. |
+| `alpaca-source-subsonic` | `subsonic/` | Subsonic and OpenSubsonic music source using token authentication and HTTP stream addresses. |
+| `alpaca-sources-builtin` | `builtin/` | Feature-gated catalog of sources built into Alpaca so player code stays party-agnostic. |
 
 ## A source on the desktop
 

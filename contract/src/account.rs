@@ -98,6 +98,22 @@ impl Step {
     }
 }
 
+/// One field a source asks the listener to fill in when signing in, such as a server
+/// address, a user name, or a password.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Field {
+    /// What the source knows the field by.
+    pub id: String,
+    /// What the listener sees beside the field.
+    pub label: String,
+    /// Example text shown while the field is empty.
+    pub placeholder: String,
+    /// Whether what is typed is hidden, as for a password.
+    pub secret: bool,
+    /// Initial value shown when the form opens; empty for a secret.
+    pub value: String,
+}
+
 /// Whether `address` is a page on the web: `http://` or `https://` and something after
 /// it, with no space or control character in it. A player opens no other address a
 /// source names.
