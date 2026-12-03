@@ -9,6 +9,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "alpaca-source-jellyfin"
+version = "0.1.0"
+dependencies = [
+ "alpaca-sources",
+ "alpaca-sources-conformance",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "alpaca-source-subsonic"
 version = "0.1.0"
 dependencies = [
@@ -29,6 +39,7 @@ dependencies = [
 name = "alpaca-sources-builtin"
 version = "0.1.0"
 dependencies = [
+ "alpaca-source-jellyfin",
  "alpaca-source-subsonic",
  "alpaca-sources",
 ]
