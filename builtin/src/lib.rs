@@ -43,5 +43,11 @@ pub fn available() -> Vec<Builtin> {
             name: alpaca_source_jellyfin::NAME,
             open: |dir| Arc::new(alpaca_source_jellyfin::Jellyfin::new(dir)),
         },
+        #[cfg(feature = "plex")]
+        Builtin {
+            id: alpaca_source_plex::ID,
+            name: alpaca_source_plex::NAME,
+            open: |dir| Arc::new(alpaca_source_plex::Plex::new(dir)),
+        },
     ]
 }

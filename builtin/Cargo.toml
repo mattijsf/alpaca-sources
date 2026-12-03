@@ -12,11 +12,13 @@ rust-version.workspace = true
 default = []
 subsonic = ["dep:alpaca-source-subsonic"]
 jellyfin = ["dep:alpaca-source-jellyfin"]
+plex = ["dep:alpaca-source-plex"]
 
 [dependencies]
 alpaca-sources = { workspace = true }
 alpaca-source-subsonic = { path = "../subsonic", optional = true }
 alpaca-source-jellyfin = { path = "../jellyfin", optional = true }
+alpaca-source-plex = { path = "../plex", optional = true }
 
 [lints]
 workspace = true

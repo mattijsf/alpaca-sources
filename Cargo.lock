@@ -19,6 +19,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "alpaca-source-plex"
+version = "0.1.0"
+dependencies = [
+ "alpaca-sources",
+ "alpaca-sources-conformance",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "alpaca-source-subsonic"
 version = "0.1.0"
 dependencies = [
@@ -40,6 +50,7 @@ name = "alpaca-sources-builtin"
 version = "0.1.0"
 dependencies = [
  "alpaca-source-jellyfin",
+ "alpaca-source-plex",
  "alpaca-source-subsonic",
  "alpaca-sources",
 ]
