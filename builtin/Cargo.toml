@@ -1,0 +1,20 @@
+[package]
+name = "alpaca-sources-builtin"
+description = "The music sources built into Alpaca, enabled by Cargo features so player code stays party-agnostic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+subsonic = ["dep:alpaca-source-subsonic"]
+
+[dependencies]
+alpaca-sources = { workspace = true }
+alpaca-source-subsonic = { path = "../subsonic", optional = true }
+
+[lints]
+workspace = true

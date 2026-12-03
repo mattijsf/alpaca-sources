@@ -27,7 +27,7 @@
 use std::fmt;
 use std::io::Read;
 
-use alpaca_sources::{Account, Answer, MusicSource, Question, SAMPLE_RATE};
+use alpaca_sources::{is_web, Account, Answer, MusicSource, Question, Sound, SAMPLE_RATE};
 
 /// How far the checks go: a source with a large catalog is not asked for all of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -246,9 +246,11 @@ fn stamp(source: &dyn MusicSource, failed: &mut Vec<Failure>) {
 /// The bytes of a second of sound.
 const SECOND: usize = SAMPLE_RATE as usize * 4;
 
-/// The sound of `track` is whole frames and starts where asked: from the middle it is
-/// shorter by half the track, within a quarter of that and a second at most. A track longer than
-/// [`Limits::whole_ms`], or of no known length, is checked by a second from its start.
+/// The sound of `track` is whole frames and starts where asked: for plain samples, from
+/// the middle it is shorter by half the track, within a quarter of that and a second at
+/// most. A track longer than [`Limits::whole_ms`], or of no known length, is checked by a
+/// second from its start. For a stream address, both the start and the middle give a valid
+/// web address.
 fn sound(
     source: &dyn MusicSource,
     track: &str,
@@ -256,27 +258,89 @@ fn sound(
     limits: &Limits,
     failed: &mut Vec<Failure>,
 ) {
-    let mut read = |from_ms: i32, most: usize| -> Option<usize> {
-        let heard = source
-            .audio(track, from_ms)
-            .and_then(|sound| {
-                let mut bytes = Vec::new();
-                let read = sound.take(most as u64).read_to_end(&mut bytes);
-                read.map(|_| bytes.len()).map_err(|e| e.to_string())
-            })
-            .map_err(|why| fail(Check::Sound, format!("{track} from {from_ms} ms: {why}")));
-        heard.map_err(|failure| failed.push(failure)).ok()
+    let first = match source.sound(track, 0) {
+        Ok(sound) => sound,
+        Err(why) => {
+            failed.push(fail(Check::Sound, format!("{track} from 0 ms: {why}")));
+            return;
+        }
+    };
+    match first {
+        Sound::Stream(addr) => {
+            if !is_web(&addr.url) {
+                failed.push(fail(
+                    Check::Sound,
+                    format!("{track} gave a non-web stream address"),
+                ));
+                return;
+            }
+            if length_ms > 0 {
+                let half = length_ms / 2;
+                match source.sound(track, half) {
+                    Ok(Sound::Stream(at)) if is_web(&at.url) => {}
+                    Ok(Sound::Stream(_)) => failed.push(fail(
+                        Check::Sound,
+                        format!("{track} from {half} ms gave a non-web stream address"),
+                    )),
+                    Ok(Sound::Pcm(_)) => {}
+                    Err(why) => {
+                        failed.push(fail(Check::Sound, format!("{track} from {half} ms: {why}")));
+                    }
+                }
+            }
+        }
+        Sound::Pcm(first_pcm) => {
+            check_pcm(source, track, first_pcm, length_ms, limits, failed);
+        }
+    }
+}
+
+fn check_pcm(
+    source: &dyn MusicSource,
+    track: &str,
+    first: Box<dyn Read + Send>,
+    length_ms: i32,
+    limits: &Limits,
+    failed: &mut Vec<Failure>,
+) {
+    let read_box = |sound: Box<dyn Read + Send>, most: usize| -> Result<usize, String> {
+        let mut bytes = Vec::new();
+        sound
+            .take(most as u64)
+            .read_to_end(&mut bytes)
+            .map(|_| bytes.len())
+            .map_err(|e| e.to_string())
     };
     if length_ms <= 0 || length_ms > limits.whole_ms {
-        if read(0, SECOND) == Some(0) {
-            failed.push(fail(Check::Sound, format!("{track} has no sound")));
+        match read_box(first, SECOND) {
+            Ok(0) => failed.push(fail(Check::Sound, format!("{track} has no sound"))),
+            Ok(_) => {}
+            Err(why) => failed.push(fail(Check::Sound, format!("{track} from 0 ms: {why}"))),
         }
         return;
     }
     let most = (length_ms as usize / 1000 + 2) * SECOND;
     let half = length_ms / 2;
-    let (Some(all), Some(rest)) = (read(0, most), read(half, most)) else {
-        return;
+    let all = match read_box(first, most) {
+        Ok(n) => n,
+        Err(why) => {
+            failed.push(fail(Check::Sound, format!("{track} from 0 ms: {why}")));
+            return;
+        }
+    };
+    let rest = match source.sound(track, half) {
+        Ok(Sound::Pcm(reader)) => match read_box(reader, most) {
+            Ok(n) => n,
+            Err(why) => {
+                failed.push(fail(Check::Sound, format!("{track} from {half} ms: {why}")));
+                return;
+            }
+        },
+        Ok(Sound::Stream(_)) => return,
+        Err(why) => {
+            failed.push(fail(Check::Sound, format!("{track} from {half} ms: {why}")));
+            return;
+        }
     };
     if all == 0 {
         failed.push(fail(Check::Sound, format!("{track} has no sound")));

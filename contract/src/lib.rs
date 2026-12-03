@@ -96,7 +96,7 @@ pub mod plugin;
 pub mod program;
 pub mod settings;
 pub mod wire;
-pub use account::{is_web, Account, Step};
+pub use account::{is_web, Account, Field, Step};
 #[cfg(feature = "program")]
 pub use plugin::PluginSource;
 #[cfg(feature = "program")]
@@ -109,7 +109,7 @@ use std::sync::atomic::AtomicBool;
 
 /// The version of the contract this crate is: a source of the same major version is
 /// asked, of another not at all.
-pub const VERSION: Version = Version { major: 1, minor: 1 };
+pub const VERSION: Version = Version { major: 1, minor: 2 };
 /// The sample rate of a source's sound.
 pub const SAMPLE_RATE: u32 = 44_100;
 /// What a playlist entry of a source starts with, before the source's id, a slash and the
@@ -457,6 +457,29 @@ impl std::fmt::Display for Version {
     }
 }
 
+/// Where the player fetches a track's encoded audio itself over HTTP(S).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct StreamAddress {
+    /// The `http://` or `https://` address to fetch.
+    pub url: String,
+    /// Optional HTTP headers to send with each request.
+    pub headers: Vec<(String, String)>,
+    /// File extension hint (such as `"mp3"` or `"flac"`), empty when not known.
+    pub extension: String,
+    /// Whether the server already started the stream at the requested time, as for a
+    /// transcoded stream with a time offset, so the player plays from byte 0 rather
+    /// than seeking into it.
+    pub sought: bool,
+}
+
+/// How a source hands over a track's sound.
+pub enum Sound {
+    /// Plain 16-bit stereo samples at [`SAMPLE_RATE`] (44,100 Hz), low byte first.
+    Pcm(Box<dyn Read + Send>),
+    /// An HTTP(S) address the player fetches and decodes itself, seeking by byte range.
+    Stream(StreamAddress),
+}
+
 /// What the player needs of a source.
 pub trait MusicSource: Send + Sync {
     /// What the source is known by: the first part of its tracks' places in the playlist.
@@ -469,11 +492,22 @@ pub trait MusicSource: Send + Sync {
     /// Says why the source could not answer.
     fn ask(&self, question: &Question, page: u32) -> Result<Answer, String>;
     /// The sound of `track` from `from_ms` on: 16-bit samples, two channels, 44,100 a second,
-    /// the low byte first, until the track is over. Dropping the reader ends it.
+    /// the low byte first, until the track is over. Dropping the reader ends it. A source
+    /// that gives a [`StreamAddress`] overrides [`MusicSource::sound`] instead.
     ///
     /// # Errors
     /// Says why the track's sound could not be opened.
-    fn audio(&self, track: &str, from_ms: i32) -> Result<Box<dyn Read + Send>, String>;
+    fn audio(&self, _track: &str, _from_ms: i32) -> Result<Box<dyn Read + Send>, String> {
+        Err(format!("{} gives no plain audio", self.name()))
+    }
+    /// The sound of `track` from `from_ms` on: plain samples or an HTTP(S) stream address.
+    /// Defaults to [`MusicSource::audio`].
+    ///
+    /// # Errors
+    /// Says why the track's sound could not be opened.
+    fn sound(&self, track: &str, from_ms: i32) -> Result<Sound, String> {
+        self.audio(track, from_ms).map(Sound::Pcm)
+    }
     /// The picture of `track`, the cover of the album it is on: a PNG or a JPEG file's
     /// bytes. `track` may also be the id of an album the source named as a group: the
     /// picture is that album's cover. A source need not have pictures.
@@ -487,6 +521,19 @@ pub trait MusicSource: Send + Sync {
     /// accounts.
     fn account(&self) -> Account {
         Account::None
+    }
+    /// Fields the listener fills in to sign in, in order. Empty for a source that signs in
+    /// through a browser page or has no accounts.
+    fn sign_in_fields(&self) -> Vec<Field> {
+        Vec::new()
+    }
+    /// Signs the listener in with values for [`MusicSource::sign_in_fields`], keyed by
+    /// each field's [`Field::id`].
+    ///
+    /// # Errors
+    /// Says why sign-in failed, in words for the listener.
+    fn sign_in_with(&self, _values: &[(String, String)]) -> Result<(), String> {
+        Err(format!("{} does not take sign-in fields", self.name()))
     }
     /// Signs the listener in, which may take as long as the listener does: each thing
     /// the source says on the way goes to `told`, and it gives up once `stop` is set.
