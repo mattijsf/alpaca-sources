@@ -1,0 +1,4 @@
+name	Example Source
+kind	plugin
+api	1.2
+run	alpaca-source-template

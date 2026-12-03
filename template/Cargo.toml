@@ -1,0 +1,22 @@
+[package]
+name = "alpaca-source-template"
+description = "Starter template for a third-party Alpaca music source plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# When copying this crate into its own repository, replace with:
+# alpaca-sources = { git = "https://github.com/mattijsf/alpaca-sources", features = ["program"] }
+alpaca-sources = { workspace = true, features = ["program"] }
+
+[dev-dependencies]
+# When copying into its own repository, replace with:
+# alpaca-sources-conformance = { git = "https://github.com/mattijsf/alpaca-sources" }
+alpaca-sources-conformance = { path = "../conformance" }
+
+[lints]
+workspace = true

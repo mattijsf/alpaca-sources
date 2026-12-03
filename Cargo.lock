@@ -39,6 +39,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "alpaca-source-template"
+version = "0.1.0"
+dependencies = [
+ "alpaca-sources",
+ "alpaca-sources-conformance",
+]
+
+[[package]]
 name = "alpaca-sources"
 version = "0.1.0"
 dependencies = [
