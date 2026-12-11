@@ -61,7 +61,10 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::{Account, Answer, MusicSource, Question, Setting, Step, Version};
+use crate::{
+    sniff_image_mime, Account, Answer, ArtworkData, MusicSource, Question, Setting, Step,
+    TrackDetail, Version,
+};
 
 /// The name in a program's environment of the folder that is the source's to keep things
 /// in.
@@ -377,6 +380,41 @@ impl MusicSource for ProgramSource {
     fn sign_out(&self) -> Result<(), String> {
         let ran = self.run(&["account", "out"], LARGEST, "could not sign out");
         ran.map(|_| ())
+    }
+
+    fn track_detail(&self, track: &str) -> Result<TrackDetail, String> {
+        if let Ok(out) = self.run(&["detail", track], LARGEST, "has no detail") {
+            if !out.is_empty() {
+                return Ok(TrackDetail::read(&String::from_utf8_lossy(&out)));
+            }
+        }
+        let answer = self.ask(&Question::Track(track.to_string()), 0)?;
+        let found = answer
+            .tracks
+            .into_iter()
+            .next()
+            .ok_or_else(|| format!("{} has no track {track}", self.name))?;
+        Ok(TrackDetail::from_track(found))
+    }
+
+    fn artwork(&self, track: &str, art_id: &str) -> Result<ArtworkData, String> {
+        if let Ok(bytes) = self.run(&["artwork", track, art_id], LARGEST, "has no artwork") {
+            if !bytes.is_empty() {
+                return Ok(ArtworkData {
+                    mime: sniff_image_mime(&bytes).to_string(),
+                    bytes,
+                });
+            }
+        }
+        if art_id.is_empty() || art_id == "front" || art_id == "primary" {
+            let bytes = self.picture(track)?;
+            Ok(ArtworkData {
+                mime: sniff_image_mime(&bytes).to_string(),
+                bytes,
+            })
+        } else {
+            Err(format!("{} has no artwork {art_id}", self.name))
+        }
     }
 }
 

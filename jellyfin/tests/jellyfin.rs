@@ -87,6 +87,42 @@ fn sample_track_2() -> Json {
     })
 }
 
+fn sample_track_1_detail() -> Json {
+    json!({
+        "Id": "t-1",
+        "Type": "Audio",
+        "Name": "Morning Light",
+        "CanDelete": true,
+        "Artists": ["Boards of Example"],
+        "Album": "Sunlit Tape",
+        "AlbumArtist": "Boards of Example",
+        "AlbumId": "alb-1",
+        "AlbumPrimaryImageTag": "tag-alb-1",
+        "ImageTags": { "Primary": "tag-t-1", "Disc": "tag-disc-1" },
+        "ProductionYear": 2023,
+        "IndexNumber": 1,
+        "ParentIndexNumber": 1,
+        "RunTimeTicks": 1_850_000_000_i64,
+        "Genres": ["Ambient"],
+        "Overview": "Recorded live on tape",
+        "Path": "/music/Boards of Example/Sunlit Tape/01 Morning Light.flac",
+        "UserData": { "PlayCount": 12, "IsFavorite": true },
+        "MediaSources": [{
+            "Container": "flac",
+            "Size": 20_000_000_u64,
+            "Bitrate": 960_000,
+            "MediaStreams": [{
+                "Type": "Audio",
+                "Codec": "flac",
+                "SampleRate": 48_000,
+                "BitDepth": 24,
+                "Channels": 2,
+                "BitRate": 960_000
+            }]
+        }]
+    })
+}
+
 impl Transport for FakeTransport {
     fn get_json(&self, url: &str, auth: &str) -> Result<Json, HttpError> {
         self.calls
@@ -147,6 +183,17 @@ impl Transport for FakeTransport {
                 }]
             }));
         }
+        if url.contains("/Audio/t-1/Lyrics") {
+            return Ok(json!({
+                "Lyrics": [
+                    { "Start": 10_000_000_i64, "Text": "Sunlit intro" },
+                    { "Start": 45_000_000_i64, "Text": "Warm echo" }
+                ]
+            }));
+        }
+        if url.contains("/Users/user-1/Items/t-1") {
+            return Ok(sample_track_1_detail());
+        }
         if url.contains("Ids=t-1") {
             return Ok(json!({ "TotalRecordCount": 1, "Items": [sample_track_1()] }));
         }
@@ -191,6 +238,20 @@ impl Transport for FakeTransport {
         if url.ends_with("/Sessions/Logout") {
             return Ok(Json::Null);
         }
+        if url.ends_with("/Items/t-1") || url.contains("/FavoriteItems/t-1") {
+            return Ok(Json::Null);
+        }
+        Err(HttpError::Http(404))
+    }
+
+    fn delete(&self, url: &str, auth: &str) -> Result<(), HttpError> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(("DELETE".into(), url.to_string(), auth.to_string()));
+        if url.contains("/FavoriteItems/t-1") {
+            return Ok(());
+        }
         Err(HttpError::Http(404))
     }
 
@@ -200,9 +261,12 @@ impl Transport for FakeTransport {
             .unwrap()
             .push(("BYTES".into(), url.to_string(), auth.to_string()));
         for (id, bytes) in &self.covers {
-            if url.contains(&format!("/Items/{id}/Images/Primary")) {
+            if url.contains(&format!("/Items/{id}/Images/")) {
                 return Ok(bytes.clone());
             }
+        }
+        if url.contains("/Items/t-1/Images/") {
+            return Ok(b"\x89PNG\r\n\x1a\n".to_vec());
         }
         Err(HttpError::Http(404))
     }
@@ -386,6 +450,50 @@ fn unauthorized_response_signs_out_locally() {
     assert!(source.ask(&Question::Artists, 0).is_err());
     assert_eq!(source.account(), Account::Out);
     assert!(!dir.join("account.txt").exists());
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn track_detail_artwork_and_metadata_update() {
+    let dir = scratch_dir("detail");
+    let transport = Arc::new(FakeTransport::new());
+    let source = Jellyfin::with_transport(&dir, transport.clone());
+    sign_in(&source);
+
+    let detail = source.track_detail("t:t-1").unwrap();
+    assert_eq!(detail.track.title, "Morning Light");
+    assert_eq!(detail.technical.sample_rate, 48_000);
+    assert_eq!(detail.technical.bit_depth, 24);
+    assert_eq!(detail.stats.play_count, 12);
+    assert_eq!(detail.stats.favorite, Some(true));
+    assert!(detail.artworks.len() >= 2);
+    assert!(!detail.capabilities.editable_fields.is_empty());
+    assert!(detail.capabilities.can_favorite);
+
+    let lyrics = detail.lyrics.expect("synced lyrics from Jellyfin");
+    assert_eq!(lyrics.synced.len(), 2);
+    assert_eq!(lyrics.synced[0].time_ms, 1000);
+    assert_eq!(lyrics.synced[0].text, "Sunlit intro");
+
+    let art = source.artwork("t:t-1", &detail.artworks[0].id).unwrap();
+    assert_eq!(art.mime, "image/png");
+
+    let mut fields = std::collections::BTreeMap::new();
+    fields.insert("title".into(), Some("Morning Light (Remaster)".into()));
+    let edit = alpaca_sources::TrackEdit {
+        fields,
+        favorite: Some(false),
+        ..alpaca_sources::TrackEdit::default()
+    };
+    let _updated = source.update_track("t:t-1", &edit).unwrap();
+    let calls = transport.calls();
+    assert!(calls
+        .iter()
+        .any(|(m, u, _)| m == "POST" && u.ends_with("/Items/t-1")));
+    assert!(calls
+        .iter()
+        .any(|(m, u, _)| m == "DELETE" && u.contains("/FavoriteItems/t-1")));
 
     let _ = fs::remove_dir_all(&dir);
 }

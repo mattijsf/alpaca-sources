@@ -63,6 +63,14 @@ pub trait Transport: Send + Sync {
     /// # Errors
     /// Returns [`HttpError`] when the image could not be fetched.
     fn get_bytes(&self, url: &str, headers: &[(String, String)]) -> Result<Vec<u8>, HttpError>;
+
+    /// Sends a `PUT` request with custom headers (used for metadata edits and ratings).
+    ///
+    /// # Errors
+    /// Returns [`HttpError`] when unreachable or rejected.
+    fn put(&self, _url: &str, _headers: &[(String, String)]) -> Result<(), HttpError> {
+        Err(HttpError::Message("PUT not supported by transport".into()))
+    }
 }
 
 /// Live HTTP transport over `ureq`.
@@ -173,6 +181,31 @@ impl Transport for UreqTransport {
             return Err(HttpError::Message("No cover image returned".into()));
         }
         Ok(bytes)
+    }
+
+    fn put(&self, url: &str, headers: &[(String, String)]) -> Result<(), HttpError> {
+        let mut req = self
+            .agent
+            .put(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", "Alpaca");
+        for (k, v) in headers {
+            req = req.header(k.as_str(), v.as_str());
+        }
+        let response = req
+            .send_empty()
+            .map_err(|e| HttpError::Message(format!("Could not reach the server: {e}")))?;
+        let status = response.status().as_u16();
+        if status == 401 {
+            return Err(HttpError::Unauthorized);
+        }
+        if status == 404 {
+            return Err(HttpError::NotFound);
+        }
+        if !(200..300).contains(&status) {
+            return Err(HttpError::Http(status));
+        }
+        Ok(())
     }
 }
 

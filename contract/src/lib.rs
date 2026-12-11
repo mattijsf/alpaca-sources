@@ -90,6 +90,7 @@
 #![forbid(unsafe_code)]
 
 pub mod account;
+pub mod info;
 #[cfg(feature = "program")]
 pub mod plugin;
 #[cfg(feature = "program")]
@@ -97,6 +98,10 @@ pub mod program;
 pub mod settings;
 pub mod wire;
 pub use account::{is_web, Account, Field, Step};
+pub use info::{
+    ArtworkData, ArtworkRef, ArtworkRole, EditCapabilities, LyricsInfo, SyncedLine, TechnicalInfo,
+    TrackDetail, TrackEdit, TrackStats,
+};
 #[cfg(feature = "program")]
 pub use plugin::PluginSource;
 #[cfg(feature = "program")]
@@ -109,7 +114,7 @@ use std::sync::atomic::AtomicBool;
 
 /// The version of the contract this crate is: a source of the same major version is
 /// asked, of another not at all.
-pub const VERSION: Version = Version { major: 1, minor: 2 };
+pub const VERSION: Version = Version { major: 1, minor: 3 };
 /// The sample rate of a source's sound.
 pub const SAMPLE_RATE: u32 = 44_100;
 /// What a playlist entry of a source starts with, before the source's id, a slash and the
@@ -568,6 +573,71 @@ pub trait MusicSource: Send + Sync {
     /// Says why it could not, in words for the listener.
     fn set(&self, _id: &str, _value: &str) -> Result<(), String> {
         Err(format!("{} has no settings", self.name()))
+    }
+
+    /// Detailed metadata, technical specs, lyrics, artwork slots, stats, and edit
+    /// capabilities for `track`.
+    ///
+    /// Defaults to querying [`Question::Track`] so existing sources still provide basic info
+    /// without overriding this method.
+    ///
+    /// # Errors
+    /// Says why the track's detail could not be loaded.
+    fn track_detail(&self, track: &str) -> Result<TrackDetail, String> {
+        let answer = self.ask(&Question::Track(track.to_string()), 0)?;
+        let found = answer
+            .tracks
+            .into_iter()
+            .next()
+            .ok_or_else(|| format!("{} has no track {track}", self.name()))?;
+        let mut detail = TrackDetail::from_track(found);
+        detail.artworks.push(ArtworkRef {
+            id: "front".into(),
+            role: ArtworkRole::FrontCover,
+            ..ArtworkRef::default()
+        });
+        Ok(detail)
+    }
+
+    /// Fetches artwork bytes for slot `art_id` of `track` (where `art_id` comes from
+    /// [`TrackDetail::artworks`]). Defaults to [`MusicSource::picture`] for the primary cover.
+    ///
+    /// # Errors
+    /// Says why the artwork could not be fetched.
+    fn artwork(&self, track: &str, art_id: &str) -> Result<ArtworkData, String> {
+        if art_id.is_empty() || art_id == "front" || art_id == "primary" {
+            let bytes = self.picture(track)?;
+            Ok(ArtworkData {
+                mime: sniff_image_mime(&bytes).to_string(),
+                bytes,
+            })
+        } else {
+            Err(format!("{} has no artwork slot {art_id}", self.name()))
+        }
+    }
+
+    /// Applies `edit` to `track` on the source and returns the refreshed [`TrackDetail`].
+    /// Sources that are read-only keep the default error implementation.
+    ///
+    /// # Errors
+    /// Says why the track could not be updated.
+    fn update_track(&self, _track: &str, _edit: &TrackEdit) -> Result<TrackDetail, String> {
+        Err(format!("{} does not support editing metadata", self.name()))
+    }
+}
+
+/// Guesses `"image/png"`, `"image/jpeg"`, `"image/webp"`, or `"image/gif"` from magic bytes.
+pub fn sniff_image_mime(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        "image/png"
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        "image/jpeg"
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        "image/webp"
+    } else if bytes.starts_with(b"GIF8") {
+        "image/gif"
+    } else {
+        ""
     }
 }
 
