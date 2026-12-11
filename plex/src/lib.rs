@@ -11,6 +11,7 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod detail;
 mod http;
 mod parse;
 mod server;
@@ -1113,6 +1114,22 @@ impl MusicSource for Plex {
             }
             _ => Err(format!("Unknown setting: {id}")),
         }
+    }
+
+    fn track_detail(&self, track: &str) -> Result<alpaca_sources::TrackDetail, String> {
+        self.fetch_track_detail(track)
+    }
+
+    fn artwork(&self, track: &str, art_id: &str) -> Result<alpaca_sources::ArtworkData, String> {
+        self.fetch_artwork(track, art_id)
+    }
+
+    fn update_track(
+        &self,
+        track: &str,
+        edit: &alpaca_sources::TrackEdit,
+    ) -> Result<alpaca_sources::TrackDetail, String> {
+        self.apply_track_edit(track, edit)
     }
 }
 

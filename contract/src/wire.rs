@@ -29,6 +29,9 @@
 //! 10 sign out   nothing                 nothing
 //! 11 settings   nothing                 setting lines
 //! 12 set        id, value               nothing
+//! 13 detail     track                   TrackDetail lines
+//! 14 artwork    track, art_id           raw image bytes
+//! 15 update     track, TrackEdit lines  refreshed TrackDetail lines
 //! ```
 //!
 //! The player numbers its requests and may have many waiting at once; the source answers
@@ -84,6 +87,12 @@ pub enum Request {
     Settings,
     /// Sets a setting to a value.
     Set(String, String),
+    /// Rich metadata, lyrics, artwork slots, technical specs and edit capabilities of a track.
+    Detail(String),
+    /// Artwork bytes for a track and slot id.
+    Artwork(String, String),
+    /// Applies a serialized [`crate::TrackEdit`] to a track and returns refreshed [`crate::TrackDetail`].
+    Update(String, String),
 }
 
 impl Request {
@@ -102,6 +111,9 @@ impl Request {
             Request::SignOut => 10,
             Request::Settings => 11,
             Request::Set(..) => 12,
+            Request::Detail(_) => 13,
+            Request::Artwork(..) => 14,
+            Request::Update(..) => 15,
         }
     }
 
@@ -119,6 +131,9 @@ impl Request {
             Request::Close(number) | Request::Stop(number) => number.to_string(),
             Request::Picture(track) => track.clone(),
             Request::Set(id, value) => format!("{id}\t{value}"),
+            Request::Detail(track) => track.clone(),
+            Request::Artwork(track, art_id) => format!("{track}\t{art_id}"),
+            Request::Update(track, edit) => format!("{track}\n{edit}"),
             Request::Describe
             | Request::Account
             | Request::SignIn
@@ -133,7 +148,11 @@ impl Request {
     /// [`Request::Ask`] of nothing: see [`Request::unknown_kind`].
     pub fn from(verb: u8, payload: &[u8]) -> Option<Request> {
         let text = std::str::from_utf8(payload).ok()?;
-        let mut parts = text.splitn(if verb == 12 { 2 } else { 3 }, '\t');
+        if verb == 15 {
+            let (track, edit) = text.split_once('\n')?;
+            return Some(Request::Update(track.to_string(), edit.to_string()));
+        }
+        let mut parts = text.splitn(if matches!(verb, 12 | 14) { 2 } else { 3 }, '\t');
         let mut part = || parts.next().unwrap_or("");
         Some(match verb {
             1 => Request::Describe,
@@ -154,6 +173,8 @@ impl Request {
             10 => Request::SignOut,
             11 => Request::Settings,
             12 => Request::Set(part().to_string(), part().to_string()),
+            13 => Request::Detail(text.to_string()),
+            14 => Request::Artwork(part().to_string(), part().to_string()),
             _ => return None,
         })
     }

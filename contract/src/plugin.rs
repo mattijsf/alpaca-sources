@@ -35,7 +35,10 @@ use std::time::{Duration, Instant};
 
 use crate::program::LONGEST_WHY;
 use crate::wire::{self, Reply, Request};
-use crate::{Account, Answer, MusicSource, ProgramSource, Question, Setting, Step, Version};
+use crate::{
+    sniff_image_mime, Account, Answer, ArtworkData, MusicSource, ProgramSource, Question, Setting,
+    Step, TrackDetail, TrackEdit, Version,
+};
 
 /// How much sound one read asks for, in bytes: about a third of a second.
 const CHUNK: u32 = 64 * 1024;
@@ -187,6 +190,13 @@ impl Server {
                     .into()
             }),
             Request::Set(id, value) => source.set(&id, &value).map(|()| Vec::new()),
+            Request::Detail(track) => source
+                .track_detail(&track)
+                .map(|detail| detail.write().into_bytes()),
+            Request::Artwork(track, art_id) => source.artwork(&track, &art_id).map(|art| art.bytes),
+            Request::Update(track, edit) => source
+                .update_track(&track, &TrackEdit::read(&edit))
+                .map(|detail| detail.write().into_bytes()),
             // answered as they were read
             Request::Stop(_) | Request::Close(_) => Ok(Vec::new()),
         };
@@ -572,6 +582,48 @@ impl MusicSource for PluginSource {
     fn set(&self, id: &str, value: &str) -> Result<(), String> {
         let request = Request::Set(id.to_string(), value.to_string());
         self.shared.call(&request).map(|_| ())
+    }
+
+    fn track_detail(&self, track: &str) -> Result<TrackDetail, String> {
+        match self.shared.call(&Request::Detail(track.to_string())) {
+            Ok(bytes) if !bytes.is_empty() => {
+                Ok(TrackDetail::read(&String::from_utf8_lossy(&bytes)))
+            }
+            _ => {
+                let answer = self.ask(&Question::Track(track.to_string()), 0)?;
+                let found = answer
+                    .tracks
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| format!("{} has no track {track}", self.shared.name))?;
+                Ok(TrackDetail::from_track(found))
+            }
+        }
+    }
+
+    fn artwork(&self, track: &str, art_id: &str) -> Result<ArtworkData, String> {
+        let req = Request::Artwork(track.to_string(), art_id.to_string());
+        match self.shared.call(&req) {
+            Ok(bytes) if !bytes.is_empty() => Ok(ArtworkData {
+                mime: sniff_image_mime(&bytes).to_string(),
+                bytes,
+            }),
+            _ if art_id.is_empty() || art_id == "front" || art_id == "primary" => {
+                let bytes = self.picture(track)?;
+                Ok(ArtworkData {
+                    mime: sniff_image_mime(&bytes).to_string(),
+                    bytes,
+                })
+            }
+            Err(why) => Err(why),
+            Ok(_) => Err(format!("{} has no artwork {art_id}", self.shared.name)),
+        }
+    }
+
+    fn update_track(&self, track: &str, edit: &TrackEdit) -> Result<TrackDetail, String> {
+        let req = Request::Update(track.to_string(), edit.write());
+        let bytes = self.shared.call(&req)?;
+        Ok(TrackDetail::read(&String::from_utf8_lossy(&bytes)))
     }
 }
 

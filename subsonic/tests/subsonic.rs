@@ -101,9 +101,13 @@ impl Transport for FakeServer {
                 if params.get("id").map(String::as_str) == Some("s2") {
                     r#"{"subsonic-response":{"status":"ok","song":{"id":"s2","title":"Dusk","artist":"Alpha","album":"First Light","duration":200,"track":2,"discNumber":1,"year":2024,"genre":"Ambient","path":"Alpha/First Light/02 Dusk.mp3","suffix":"mp3","coverArt":"ca-s2"}}}"#
                 } else {
-                    r#"{"subsonic-response":{"status":"ok","song":{"id":"s1","title":"Dawn","artist":"Alpha","album":"First Light","duration":180,"track":1,"discNumber":1,"year":2024,"genre":"Ambient","path":"Alpha/First Light/01 Dawn.flac","suffix":"flac","coverArt":"ca-s1"}}}"#
+                    r#"{"subsonic-response":{"status":"ok","song":{"id":"s1","title":"Dawn","artist":"Alpha","album":"First Light","albumArtist":"Alpha","duration":180,"track":1,"discNumber":1,"year":2024,"genre":"Ambient","path":"Alpha/First Light/01 Dawn.flac","suffix":"flac","coverArt":"ca-s1","size":24500000,"bitRate":1088,"samplingRate":44100,"bitDepth":16,"channelCount":2,"bpm":112,"playCount":7,"userRating":4,"replayGain":{"trackGain":-6.2,"albumGain":-5.8,"trackPeak":0.95}}}}"#
                 }
             }
+            "getLyricsBySongId" => {
+                r#"{"subsonic-response":{"status":"ok","lyricsList":{"structuredLyrics":[{"displayArtist":"Alpha","displayTitle":"Dawn","lang":"eng","synced":true,"line":[{"start":1200,"value":"First line"},{"start":5400,"value":"Second line"}]}]}}}"#
+            }
+            "setRating" | "star" | "unstar" => r#"{"subsonic-response":{"status":"ok"}}"#,
             "search3" => {
                 if params.get("songOffset").map(String::as_str) == Some("0") {
                     r#"{"subsonic-response":{"status":"ok","searchResult3":{
@@ -270,6 +274,49 @@ fn folders_search_and_pictures_use_prefixed_ids() {
     assert!(calls
         .iter()
         .any(|u| u.contains("getCoverArt") && u.contains("id=ca-al1")));
+}
+
+#[test]
+fn track_detail_artwork_and_rating_favorite_updates() {
+    let dir = scratch("detail");
+    let fake = FakeServer::new();
+    let source = signed_in(&dir, fake.clone());
+
+    let detail = source.track_detail("t:s1").unwrap();
+    assert_eq!(detail.track.title, "Dawn");
+    assert_eq!(detail.tags.get("bpm").map(String::as_str), Some("112"));
+    assert_eq!(detail.technical.sample_rate, 44_100);
+    assert_eq!(detail.technical.bit_depth, 16);
+    assert_eq!(detail.technical.bitrate_kbps, 1088);
+    assert_eq!(detail.technical.replay_gain_track, "-6.20 dB");
+    assert_eq!(detail.stats.play_count, 7);
+    assert_eq!(detail.stats.rating, 80);
+    assert!(detail.capabilities.can_rate);
+    assert!(detail.capabilities.can_favorite);
+
+    let lyrics = detail.lyrics.expect("synced lyrics from getLyricsBySongId");
+    assert_eq!(lyrics.synced.len(), 2);
+    assert_eq!(lyrics.synced[0].time_ms, 1200);
+    assert_eq!(lyrics.synced[0].text, "First line");
+
+    assert!(!detail.artworks.is_empty());
+    let art = source.artwork("t:s1", &detail.artworks[0].id).unwrap();
+    assert_eq!(art.mime, "image/png");
+    assert_eq!(&art.bytes[..4], b"\x89PNG");
+
+    let edit = alpaca_sources::TrackEdit {
+        rating: Some(100),
+        favorite: Some(true),
+        ..alpaca_sources::TrackEdit::default()
+    };
+    let _updated = source.update_track("t:s1", &edit).unwrap();
+    let calls = fake.calls.lock().unwrap();
+    assert!(calls
+        .iter()
+        .any(|u| u.contains("setRating") && u.contains("rating=5")));
+    assert!(calls
+        .iter()
+        .any(|u| u.contains("/rest/star?") && u.contains("id=s1")));
 }
 
 #[test]

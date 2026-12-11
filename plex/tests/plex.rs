@@ -363,6 +363,14 @@ impl Transport for FakeTransport {
         Ok(())
     }
 
+    fn put(&self, url: &str, headers: &[(String, String)]) -> Result<(), HttpError> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(("PUT".into(), url.to_string(), headers.to_vec()));
+        Ok(())
+    }
+
     fn get_bytes(&self, url: &str, headers: &[(String, String)]) -> Result<Vec<u8>, HttpError> {
         self.calls
             .lock()
@@ -535,6 +543,43 @@ fn answers_library_questions_and_builds_direct_and_transcoded_streams() {
     assert!(t1.url.contains("offset=5"));
     assert!(t1.sought);
     assert_ne!(t1.url, t2.url, "each transcode needs a unique session id");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn track_detail_artwork_and_put_updates() {
+    let dir = scratch_dir("detail");
+    let transport = Arc::new(FakeTransport::new());
+    let source =
+        Plex::with_transport(&dir, transport.clone()).with_poll_interval(Duration::from_millis(1));
+    sign_in(&source);
+
+    let detail = source.track_detail("t:21").unwrap();
+    assert_eq!(detail.track.title, "Morning Light");
+    assert_eq!(detail.technical.container, "flac");
+    assert!(!detail.artworks.is_empty());
+    assert!(!detail.capabilities.editable_fields.is_empty());
+    assert!(detail.capabilities.can_rate);
+
+    let art = source.artwork("t:21", &detail.artworks[0].id).unwrap();
+    assert_eq!(&art.bytes[..4], b"\x89PNG");
+
+    let mut fields = std::collections::BTreeMap::new();
+    fields.insert("title".into(), Some("Morning Light (Live)".into()));
+    let edit = alpaca_sources::TrackEdit {
+        fields,
+        rating: Some(80),
+        ..alpaca_sources::TrackEdit::default()
+    };
+    let _updated = source.update_track("t:21", &edit).unwrap();
+    let calls = transport.calls();
+    assert!(calls.iter().any(|(m, u, _)| m == "PUT"
+        && u.contains("/library/sections/")
+        && u.contains("title.value=")));
+    assert!(calls
+        .iter()
+        .any(|(m, u, _)| m == "PUT" && u.contains("/:/rate?") && u.contains("rating=8.0")));
 
     let _ = fs::remove_dir_all(&dir);
 }

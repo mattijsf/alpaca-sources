@@ -56,6 +56,16 @@ pub trait Transport: Send + Sync {
     /// # Errors
     /// Returns [`HttpError`] when the image could not be fetched.
     fn get_bytes(&self, url: &str, auth: &str) -> Result<Vec<u8>, HttpError>;
+
+    /// Sends a `DELETE` request with the `MediaBrowser` `Authorization` header.
+    ///
+    /// # Errors
+    /// Returns [`HttpError`] when unreachable or rejected.
+    fn delete(&self, _url: &str, _auth: &str) -> Result<(), HttpError> {
+        Err(HttpError::Message(
+            "DELETE not supported by transport".into(),
+        ))
+    }
 }
 
 /// Live HTTP transport over `ureq`.
@@ -141,6 +151,25 @@ impl Transport for UreqTransport {
             return Err(HttpError::Message("No cover image returned".into()));
         }
         Ok(bytes)
+    }
+
+    fn delete(&self, url: &str, auth: &str) -> Result<(), HttpError> {
+        let response = self
+            .agent
+            .delete(url)
+            .header("Authorization", auth)
+            .header("Accept", "application/json")
+            .header("User-Agent", "Alpaca")
+            .call()
+            .map_err(|e| HttpError::Message(format!("Could not reach the server: {e}")))?;
+        let status = response.status().as_u16();
+        if status == 401 {
+            return Err(HttpError::Unauthorized);
+        }
+        if !(200..300).contains(&status) {
+            return Err(HttpError::Http(status));
+        }
+        Ok(())
     }
 }
 

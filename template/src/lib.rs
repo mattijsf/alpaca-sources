@@ -12,11 +12,14 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Read};
 use std::sync::RwLock;
 
 use alpaca_sources::{
-    Account, Answer, Group, Kind, MusicSource, Question, Setting, Track, Value, SAMPLE_RATE,
+    Account, Answer, ArtworkData, ArtworkRef, ArtworkRole, EditCapabilities, Group, Kind,
+    LyricsInfo, MusicSource, Question, Setting, SyncedLine, TechnicalInfo, Track, TrackDetail,
+    TrackEdit, TrackStats, Value, SAMPLE_RATE,
 };
 
 /// Stable source id used in saved playlists (`source:<id>/...`) and data storage.
@@ -43,11 +46,28 @@ const SAMPLE_COVER_PNG: &[u8] = &[
     0x44, 0xAE, 0x42, 0x60, 0x82,
 ];
 
+#[derive(Default, Clone)]
+enum LyricsOverride {
+    #[default]
+    Default,
+    Cleared,
+    Custom(String),
+}
+
+#[derive(Default, Clone)]
+struct TrackEdits {
+    fields: BTreeMap<String, Option<String>>,
+    lyrics: LyricsOverride,
+    rating: Option<u8>,
+    favorite: Option<bool>,
+}
+
 /// A starter [`MusicSource`] implementation.
 ///
 /// Replace the in-memory fields with your service client, credential storage, and API calls.
 pub struct TemplateSource {
     quality: RwLock<String>,
+    edits: RwLock<HashMap<String, TrackEdits>>,
 }
 
 impl Default for TemplateSource {
@@ -61,6 +81,7 @@ impl TemplateSource {
     pub fn new() -> Self {
         TemplateSource {
             quality: RwLock::new("auto".into()),
+            edits: RwLock::new(HashMap::new()),
         }
     }
 
@@ -256,5 +277,143 @@ impl MusicSource for TemplateSource {
             .map_err(|_| "State unavailable".to_string())?;
         *guard = value.to_string();
         Ok(())
+    }
+
+    fn track_detail(&self, track: &str) -> Result<TrackDetail, String> {
+        let Some(mut item) = Self::all_tracks().into_iter().find(|t| t.id == track) else {
+            return Err(format!("Unknown track: {track}"));
+        };
+        let saved = self
+            .edits
+            .read()
+            .ok()
+            .and_then(|g| g.get(track).cloned())
+            .unwrap_or_default();
+
+        let mut tags = BTreeMap::new();
+        tags.insert("title".into(), item.title.clone());
+        tags.insert("artist".into(), item.artist.clone());
+        tags.insert("album".into(), item.album.clone());
+        tags.insert("albumartist".into(), item.album_artist.clone());
+        tags.insert("genre".into(), item.genre.clone());
+        tags.insert("year".into(), item.year.to_string());
+        tags.insert("track".into(), item.number.to_string());
+        tags.insert("comment".into(), "Example plugin track".into());
+        for (k, v) in &saved.fields {
+            match v {
+                Some(val) if !val.trim().is_empty() => {
+                    tags.insert(k.clone(), val.trim().to_string());
+                }
+                _ => {
+                    tags.remove(k);
+                }
+            }
+        }
+        if let Some(t) = tags.get("title") {
+            item.title.clone_from(t);
+        }
+        if let Some(a) = tags.get("artist") {
+            item.artist.clone_from(a);
+        }
+
+        let lyrics = match saved.lyrics {
+            LyricsOverride::Cleared => None,
+            LyricsOverride::Custom(text) => Some(LyricsInfo {
+                text,
+                synced: Vec::new(),
+                language: "eng".into(),
+                origin: NAME.into(),
+            }),
+            LyricsOverride::Default => Some(LyricsInfo {
+                text: format!("Pure sine tone for {}", item.title),
+                synced: vec![SyncedLine {
+                    time_ms: 0,
+                    text: format!("Pure sine tone for {}", item.title),
+                }],
+                language: "eng".into(),
+                origin: NAME.into(),
+            }),
+        };
+
+        Ok(TrackDetail {
+            technical: TechnicalInfo {
+                codec: "PCM".into(),
+                container: "Example Stream".into(),
+                bitrate_kbps: 1411,
+                sample_rate: SAMPLE_RATE,
+                bit_depth: 16,
+                channels: 2,
+                length_ms: item.length_ms,
+                encoder: "alpaca-source-template".into(),
+                ..TechnicalInfo::default()
+            },
+            track: item,
+            tags,
+            lyrics,
+            artworks: vec![ArtworkRef {
+                id: format!("cover:{track}"),
+                role: ArtworkRole::FrontCover,
+                description: "Sample Cover".into(),
+                mime: "image/png".into(),
+                width: 1,
+                height: 1,
+                size_bytes: SAMPLE_COVER_PNG.len() as u64,
+            }],
+            stats: TrackStats {
+                play_count: 1,
+                rating: saved.rating.unwrap_or(0),
+                favorite: Some(saved.favorite.unwrap_or(false)),
+            },
+            capabilities: EditCapabilities {
+                editable_fields: vec![
+                    "title".into(),
+                    "artist".into(),
+                    "album".into(),
+                    "genre".into(),
+                    "comment".into(),
+                ],
+                can_edit_lyrics: true,
+                can_edit_artwork: false,
+                can_rate: true,
+                can_favorite: true,
+            },
+        })
+    }
+
+    fn artwork(&self, track: &str, _art_id: &str) -> Result<ArtworkData, String> {
+        let bytes = self.picture(track)?;
+        Ok(ArtworkData {
+            mime: "image/png".into(),
+            bytes,
+        })
+    }
+
+    fn update_track(&self, track: &str, edit: &TrackEdit) -> Result<TrackDetail, String> {
+        if !SAMPLE_TRACKS.iter().any(|(id, _, _)| *id == track) {
+            return Err(format!("Unknown track: {track}"));
+        }
+        {
+            let mut guard = self
+                .edits
+                .write()
+                .map_err(|_| "State unavailable".to_string())?;
+            let entry = guard.entry(track.to_string()).or_default();
+            for (k, v) in &edit.fields {
+                entry.fields.insert(k.clone(), v.clone());
+            }
+            if let Some(lyrics) = &edit.lyrics {
+                entry.lyrics = match lyrics.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    Some(text) => LyricsOverride::Custom(text.to_string()),
+                    None => LyricsOverride::Cleared,
+                };
+            }
+            if let Some(rating) = edit.rating {
+                entry.rating = Some(rating.min(100));
+            }
+            if let Some(fav) = edit.favorite {
+                entry.favorite = Some(fav);
+            }
+        }
+        self.track_detail(track)
     }
 }
