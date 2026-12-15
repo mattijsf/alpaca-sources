@@ -579,6 +579,7 @@ mod tests {
                 year: 1971,
                 genre: "Progressive Rock".into(),
                 album_artist: "Pink Floyd".into(),
+                rating: 100,
             },
             tags,
             technical: TechnicalInfo {

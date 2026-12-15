@@ -114,7 +114,7 @@ use std::sync::atomic::AtomicBool;
 
 /// The version of the contract this crate is: a source of the same major version is
 /// asked, of another not at all.
-pub const VERSION: Version = Version { major: 1, minor: 3 };
+pub const VERSION: Version = Version { major: 1, minor: 4 };
 /// The sample rate of a source's sound.
 pub const SAMPLE_RATE: u32 = 44_100;
 /// What a playlist entry of a source starts with, before the source's id, a slash and the
@@ -144,6 +144,8 @@ pub struct Track {
     pub genre: String,
     /// Who the album is by, where that is not the track's artist; empty when not said.
     pub album_artist: String,
+    /// Listener rating on a 0..=100 scale; 0 when unrated or unknown.
+    pub rating: u8,
 }
 
 /// What a [`Group`] is.
@@ -207,6 +209,7 @@ impl Track {
             number(self.year),
             self.genre.clone(),
             self.album_artist.clone(),
+            number(i32::from(self.rating.min(100))),
         ];
         while parts.len() > 3 && parts.last().is_some_and(String::is_empty) {
             parts.pop();
@@ -403,6 +406,7 @@ impl Answer {
                     year: number(8),
                     genre: part(9),
                     album_artist: part(10),
+                    rating: number(11).clamp(0, 100) as u8,
                 }),
                 Some("group") if parts.len() >= 3 => answer.groups.push(Group {
                     id: part(1),

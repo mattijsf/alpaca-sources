@@ -46,7 +46,7 @@ fn a_sources_lines_are_read_into_tracks_and_groups() {
     let answer = Answer::read(
         "track\tt1\tA Song\tAn Artist\tAn Album\t183000\r\n\
          track\tt2\tNo More Known\n\
-         track\tt3\tAll Said\tA Guest\tAn Album\t60000\t7\t2\t1999\tJazz\tAn Artist\tand more\n\
+         track\tt3\tAll Said\tA Guest\tAn Album\t60000\t7\t2\t1999\tJazz\tAn Artist\t80\tand more\n\
          group\tg1\tAn Album\tAn Artist\n\
          group\tg2\tAn Artist\t\tartist\tand more\n\
          group\tg3\tA Thing\t\tof a kind not known\n\
@@ -83,6 +83,7 @@ fn a_sources_lines_are_read_into_tracks_and_groups() {
                 year: 1999,
                 genre: "Jazz".into(),
                 album_artist: "An Artist".into(),
+                rating: 80,
             },
         ]
     );

@@ -63,6 +63,10 @@ pub(crate) fn track(v: &Value) -> Option<(Track, TrackExtra)> {
             number(v, "parentYear")
         }
     };
+    let rating = v
+        .get("userRating")
+        .and_then(Value::as_f64)
+        .map_or(0, |r| (r * 10.0).round().clamp(0.0, 100.0) as u8);
     let row = Track {
         id: format!("{TRACK_PREFIX}{raw_id}"),
         title: text(v, "title"),
@@ -74,6 +78,7 @@ pub(crate) fn track(v: &Value) -> Option<(Track, TrackExtra)> {
         year,
         genre: String::new(),
         album_artist,
+        rating,
     };
     let media = items(v.get("Media")).first();
     let part = media.and_then(|m| items(m.get("Part")).first());

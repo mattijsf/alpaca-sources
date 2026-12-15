@@ -100,6 +100,7 @@ impl TemplateSource {
                 year: 2026,
                 genre: "Electronic".into(),
                 album_artist: "Example Artist".into(),
+                rating: 0,
             })
             .collect()
     }
