@@ -46,6 +46,7 @@ fn track(index: usize) -> Track {
         year: 2026,
         genre: "Tests".into(),
         album_artist: String::new(),
+        rating: 0,
     }
 }
 

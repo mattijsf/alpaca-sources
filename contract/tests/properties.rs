@@ -135,10 +135,13 @@ fn number() -> impl Strategy<Value = i32> {
 fn track() -> impl Strategy<Value = Track> {
     (
         (part(), part(), part(), part(), number()),
-        (number(), number(), number(), part(), part()),
+        (number(), number(), number(), part(), part(), 0u8..=100),
     )
         .prop_map(
-            |((id, title, artist, album, length_ms), (number, disc, year, genre, album_artist))| {
+            |(
+                (id, title, artist, album, length_ms),
+                (number, disc, year, genre, album_artist, rating),
+            )| {
                 Track {
                     id,
                     title,
@@ -150,6 +153,7 @@ fn track() -> impl Strategy<Value = Track> {
                     year,
                     genre,
                     album_artist,
+                    rating,
                 }
             },
         )

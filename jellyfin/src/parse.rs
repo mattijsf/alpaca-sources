@@ -57,6 +57,7 @@ pub(crate) fn track(v: &Value) -> Option<(Track, TrackExtra)> {
         year: number(v, "ProductionYear"),
         genre,
         album_artist,
+        rating: 0,
     };
     let cover_item = cover_owner(v, &raw_id);
     let path = non_empty(text(v, "Path"), source_text(v, "Path"));

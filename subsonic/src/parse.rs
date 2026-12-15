@@ -36,6 +36,7 @@ pub(crate) fn song(v: &Value) -> Option<(Track, SongExtra)> {
     let artist = non_empty(text(v, "displayArtist"), text(v, "artist"));
     let album_artist = non_empty(text(v, "displayAlbumArtist"), text(v, "albumArtist"));
     let duration_s = number(v, "duration").max(0);
+    let user_rating = number(v, "userRating").clamp(0, 5) as u8;
     let track = Track {
         id: format!("{TRACK_PREFIX}{raw_id}"),
         title: text(v, "title"),
@@ -47,6 +48,7 @@ pub(crate) fn song(v: &Value) -> Option<(Track, SongExtra)> {
         year: number(v, "year"),
         genre: text(v, "genre"),
         album_artist,
+        rating: user_rating.saturating_mul(20),
     };
     let suffix = non_empty(text(v, "suffix"), suffix_from_mime(&text(v, "contentType")));
     let extra = SongExtra {
